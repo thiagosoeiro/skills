@@ -487,7 +487,8 @@ check "exits with code 4" test "$rc" -eq 4
 check "says the plan holds a protected word" grep -q "refusing to publish the plan to docs/plan/: it contains a protected word (autopilot)" "$TMP/run7.log"
 check "stop report written" grep -q "refusing to publish the plan" .autopilot/REPORT.md
 check "nothing published" bash -c "! git cat-file -e HEAD:docs/plan/phase-06-epsilon.md 2>/dev/null"
-sed -i 's/^Built with autopilot\.$/Built in one task./' .autopilot/plan/phase-06-epsilon.md
+sed 's/^Built with autopilot\.$/Built in one task./' .autopilot/plan/phase-06-epsilon.md >"$TMP/epsilon.md"
+mv "$TMP/epsilon.md" .autopilot/plan/phase-06-epsilon.md
 set +e
 ap run --local >"$TMP/run8.log" 2>&1
 rc=$?
