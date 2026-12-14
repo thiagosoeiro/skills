@@ -31,6 +31,10 @@ if [[ ${BASH_VERSINFO[0]} -lt 4 || (${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO
 fi
 
 readonly AUTOPILOT_VERSION="0.2.0"
+# Where the skill is published: the AI-usage document links its prompts at this version's tag.
+readonly SKILL_REPO_URL="https://github.com/thiagosoeiro/skills"
+readonly SKILL_AUTHOR="thiagosoeiro"
+readonly SKILL_PATH="plugins/autopilot/skills/autopilot"
 
 # ----------------------------------------------------------------- exit codes
 readonly EXIT_OK=0
@@ -139,7 +143,7 @@ readonly CONVENTIONAL_RE='^(feat|fix|docs|style|refactor|perf|test|build|ci|chor
 # Always local-only, whatever .git/info/exclude says.
 readonly ALWAYS_LOCAL_ONLY=("/$STATE_REL/" "/CLAUDE.local.md")
 # Files only the owner changes, hashed before and after every session and restored if touched.
-readonly STATE_PROTECTED=("$STATE_REL/bin" "$STATE_REL/config" "$STATE_REL/input" "$STATE_REL/templates" "$STATE_REL/spec.md" "CLAUDE.local.md")
+readonly STATE_PROTECTED=("$STATE_REL/bin" "$STATE_REL/config" "$STATE_REL/input" "$STATE_REL/templates" "$STATE_REL/spec.md" "$STATE_REL/owner-log.md" "CLAUDE.local.md")
 
 # Built by load_privacy from .git/info/exclude, the config and CLAUDE.local.md.
 LOCAL_ONLY_PATTERNS=()
@@ -175,9 +179,16 @@ die() {
 	local code="$1"
 	shift
 	error "$@"
+	[[ $code != "$EXIT_BLOCKED" ]] || owner_log "stopped for an owner decision: $*" || true
 	write_stop_report "$code" "$*" || true
 	notify "autopilot stopped (code $code): $*"
 	exit "$code"
+}
+
+# The owner's part in the run, for the AI-usage document: settings chosen and stops for a decision.
+owner_log() {
+	[[ -n $STATE_DIR && -d $STATE_DIR ]] || return 0
+	printf -- '- %s: %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >>"$STATE_DIR/owner-log.md"
 }
 
 notify() {
@@ -1130,10 +1141,25 @@ preflight_delivery() {
 
 install_templates() {
 	mkdir -p "$STATE_DIR/templates"
-	local t
-	for t in "$ASSETS_DIR"/templates/*; do
-		[[ -e $STATE_DIR/templates/$(basename "$t") ]] || cp "$t" "$STATE_DIR/templates/"
+	local src dest
+	for src in "$ASSETS_DIR"/templates/*; do
+		dest="$STATE_DIR/templates/${src##*/}"
+		[[ -e $dest ]] || render_template <"$src" >"$dest"
 	done
+}
+
+# Fills in the skill's links. Lines marked "<!-- author -->" say the owner wrote the skill: they stay only
+# when that is true.
+render_template() { # < template > rendered
+	local ref="$SKILL_REPO_URL/%s/autopilot-v$AUTOPILOT_VERSION/$SKILL_PATH" author='/ <!-- author -->$/d'
+	! is_skill_author || author='s/ <!-- author -->$//'
+	sed -e "s#{{SKILL_URL}}#$SKILL_REPO_URL#g" -e "s#{{SKILL_AUTHOR}}#$SKILL_AUTHOR#g" \
+		-e "s#{{SKILL_VERSION}}#$AUTOPILOT_VERSION#g" -e "s#{{SKILL_TREE}}#${ref/\%s/tree}#g" \
+		-e "s#{{SKILL_BLOB}}#${ref/\%s/blob}#g" -e "$author"
+}
+
+is_skill_author() {
+	{ has_remote && [[ $(remote_owner) == "$SKILL_AUTHOR" ]]; } || [[ $(git config user.name 2>/dev/null) == "$SKILL_AUTHOR" ]]
 }
 
 # =============================================================================
@@ -1841,6 +1867,22 @@ EOF
 	error "report: $(phase_rel "$STATE_DIR/REPORT.md")"
 }
 
+# The report of a run that delivered everything: what is left to the owner.
+write_done_report() {
+	local left
+	left="$(awk '/^#+ /{p=0} p; /^#+ .*Left to the owner/{p=1}' "$REPO_ROOT/$PLAN_DIR/00-roadmap.md" 2>/dev/null || true)"
+	{
+		printf '# Autopilot finished (%s)\n\nEvery requested phase is delivered. Total cost: US$ %s.\n' "$(date '+%Y-%m-%d %H:%M')" "$(total_cost)"
+		[[ -z ${left//[[:space:]]/} ]] || printf '\n## Left to you by the plan\n%s\n' "$left"
+		if git cat-file -e HEAD:docs/ai-usage.md 2>/dev/null; then
+			printf '\n## Complete docs/ai-usage.md\nIt was written inside the run and cannot know what came after it. Add only what really happens:\n'
+			printf -- '- **Human role:** what you check by hand, the fixes you ask for, the code you review.\n'
+			printf -- '- **Limits:** what those checks cover and what they do not.\n'
+		fi
+	} >"$STATE_DIR/REPORT.md"
+	ok "report: $(phase_rel "$STATE_DIR/REPORT.md")"
+}
+
 # The report of a stop whose caller wrote none of its own: delivery, budget, disk and the other exhaustions.
 write_stop_report() { # code message
 	case "$1" in "$EXIT_OK" | "$EXIT_USAGE" | "$EXIT_INTERRUPTED") return 0 ;; esac
@@ -2237,6 +2279,7 @@ cmd_run() {
 	fi
 	# The previous stop report is no longer "current" once the loop runs again.
 	if [[ -f $STATE_DIR/REPORT.md ]]; then mv -f "$STATE_DIR/REPORT.md" "$STATE_DIR/REPORT.previous.md"; fi
+	owner_log "run started: delivery by $([[ $LOCAL == 1 ]] && echo "local merge" || echo "pull request and CI"), budget US\$ $TOTAL_BUDGET_USD, $(awk 'NF{n++} END{print n+0}' "$STATE_DIR/blocked-terms" 2>/dev/null || echo 0) protected word(s), self-contained $([[ $SELF_CONTAINED == 1 ]] && echo on || echo off)"
 
 	local f done_count=0 br
 	br="$(current_branch)"
@@ -2264,6 +2307,7 @@ cmd_run() {
 		f="$(next_phase)"
 		if [[ -z $f ]]; then
 			ok "no pending phase in the requested range — work done (total cost US\$ $(total_cost))"
+			write_done_report
 			notify "autopilot: every requested phase is done"
 			return 0
 		fi

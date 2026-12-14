@@ -69,5 +69,5 @@ The copy of the spec and plan committed to `docs/plan/` with each delivery, so a
 _Avoid_: plan export, docs copy
 
 **Self-contained**:
-A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked. An AI-usage disclosure the brief asks for is still written, describing the tools generically.
+A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked, and no AI-usage document. An AI disclosure the brief asks for is left to the owner.
 _Avoid_: hidden mode

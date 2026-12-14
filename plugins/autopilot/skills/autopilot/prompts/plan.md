@@ -48,9 +48,9 @@ Before planning any part, apply this filter and take the first option that fully
 - A minimal CI workflow that runs the same check, unless the brief excludes it.
 - Conventional Commits. ADRs in `docs/adr/` for decisions that are hard to reverse, surprising and the result of a real trade-off (template: `{{TEMPLATES}}/adr.md`).
 - A `README.md` that a reviewer can follow: what it is, setup, how to run every part, examples (API calls, CLI usage), design decisions and assumptions, how to test, deferred improvements.
-- **AI-usage document:** when the brief asks how AI was used or to share the prompts, the last phase has a task of its own that writes `docs/ai-usage.md` from `{{TEMPLATES}}/ai-usage.md` and links it from the README. Every statement in it must be true and checkable in the repository or its history.
+- **AI-usage document** (self-contained mode off): the last phase always has a task of its own that writes `docs/ai-usage.md` from `{{TEMPLATES}}/ai-usage.md`, keeping its fixed text, and adds the short "How this was built" section its header gives to the README. Every statement in it must be true and checkable in the repository or its history. In self-contained mode there is no such document and no such section; if the brief asks how AI was used or for the prompts, list that under **Left to the owner** in the roadmap and plan no task for it.
 - **The spec and plan are published.** When self-contained mode is off, the loop commits a copy of the spec and every plan file to `docs/plan/` as each phase is delivered, with the paths to them made relative. When it is on, the spec and plan stay local like the rest of the state. Either way, write them as project documents a reviewer will read: no personal details, private links or identifiers from the brief, and nothing that must stay private.
-- Self-contained mode is **{{SELF_CONTAINED}}**: when on, nothing tracked names the loop that builds the project or its files; the repository documents the project only, and the spec and plan are not published. If the brief asks to disclose AI usage or to share prompts, that disclosure is still written, truthfully and in generic terms (an AI coding agent driven by a scripted loop), without naming this tool or its files.
+- Self-contained mode is **{{SELF_CONTAINED}}**: when on, nothing tracked names the loop that builds the project or its files; the repository documents the project only, and the spec and plan are not published. There is no AI-usage document either (see above).
 
 ## 5. Write the plan in `{{PLAN_DIR}}/`
 Phases deliver in order; each phase is one branch into `{{BASE_BRANCH}}`, delivered as the Environment section says (pull request or local merge), and must leave the project working (gates green). Aim for 3 to 8 phases of 2 to 6 tasks. A task is what one focused session can finish, test and commit (roughly 1 to 2 hours of work): never "build the backend".
@@ -64,6 +64,7 @@ Phases deliver in order; each phase is one branch into `{{BASE_BRANCH}}`, delive
 6. **Conventions** — layout, naming, error handling, the check entry point, how to run.
 7. **Phases** — a table: phase, title, goal, depends on.
 8. **Definition of done** — what every task and phase must satisfy (tests, gates, docs, commits).
+9. **Left to the owner** — only when there is something: what the brief asks for that the plan deliberately leaves to the owner. The loop's final report repeats it.
 
 ### `{{PLAN_DIR}}/phase-NN-<slug>.md` (NN = 01, 02...; lowercase slug)
 Exactly this structure (the loop parses it):
