@@ -211,8 +211,27 @@ rc=$?
 set -e
 check "exits with code 6 (low space)" test "$rc" -eq 6
 check "message says what is missing" grep -q "insufficient disk space" "$TMP/disk.log"
+check "stop report written for code 6" bash -c "grep -q 'stopped: code 6' .autopilot/REPORT.md && grep -q 'insufficient disk space' .autopilot/REPORT.md && grep -q 'Free disk space' .autopilot/REPORT.md"
 check "no branch created" test "$(git rev-parse HEAD)" = "$before"
 check "still on main" test "$(git branch --show-current)" = main
+
+step "pull requests use the remote owner's gh account when it is logged in"
+mkdir -p "$TMP/fakebin"
+cat >"$TMP/fakebin/gh" <<'EOF'
+#!/usr/bin/env bash
+# Fake gh: "auth token --user X" succeeds only for the accounts in FAKE_GH_USERS.
+if [[ $1 == auth && $2 == token && $3 == --user && " $FAKE_GH_USERS " == *" $4 "* ]]; then echo fake-token; exit 0; fi
+exit 1
+EOF
+chmod +x "$TMP/fakebin/gh"
+git remote add origin https://github.com/acme-owner/project.git
+out="$(PATH="$TMP/fakebin:$PATH" FAKE_GH_USERS="someone-else acme-owner" ap next 2>&1)" || true
+check "owner logged in: its account is used" grep -q "acme-owner account (the remote's owner, logged in to gh)" <<<"$out"
+out="$(PATH="$TMP/fakebin:$PATH" FAKE_GH_USERS="someone-else" ap next 2>&1)" || true
+check "owner not logged in: the active account is used" grep -q "active account (gh's active account)" <<<"$out"
+out="$(PATH="$TMP/fakebin:$PATH" FAKE_GH_USERS="" AUTOPILOT_GH_ACCOUNT=owner ap next 2>&1)" || true
+check "AUTOPILOT_GH_ACCOUNT=owner still names the owner" grep -q "acme-owner account (the remote's owner (AUTOPILOT_GH_ACCOUNT=owner))" <<<"$out"
+git remote remove origin
 
 step "first run: all of phase 02, then blocked on phase 03"
 set +e
