@@ -5,7 +5,8 @@
 # Part 1, an existing plan (self-contained on): dry-run; disk below the minimum (code 6, git untouched); a
 # session that says "done" without marking the checkbox (independent verification + fix session); a
 # red phase gate fixed by a phase session; a blocking code review finding (fix session, gates again,
-# second review approves); P1 cut on disk only; phase done on disk only, never in a commit; plan
+# second review approves); P1 cut on disk only; phase done on disk only, never in a commit, with the plan
+# published to docs/plan/ (relative paths, no tooling named; a blocked term stops delivery); plan
 # backups; deny rules for local-only paths in the session's arguments; blocker with code 2 and report;
 # resuming on the same branch after the blocker, with the branch recreated and an owner commit on main;
 # usage limit mid-task (stops with a dirty tree, resumes, waits for resetsAt without spending an
@@ -124,6 +125,8 @@ phase_gates:
 # Phase 02 — Alpha
 
 > **Priority:** P0 · **Depends on:** 01
+
+- Read first: `.autopilot/spec.md`, `.autopilot/plan/00-roadmap.md`, `.autopilot/templates/CLAUDE.md`, `.autopilot/phases/`.
 
 ## Tasks
 
@@ -262,6 +265,12 @@ check "phase 02 marked done on disk" grep -q '^status: done' .autopilot/plan/pha
 check "task 02.1 marked [x] on disk" grep -q '^### \[x\] 02.1' .autopilot/plan/phase-02-alpha.md
 check "P1 task 02.2 cut [-] on disk" grep -q '^### \[-\] 02.2' .autopilot/plan/phase-02-alpha.md
 check "the plan is not in git" not_in_git main:.autopilot/plan/phase-02-alpha.md
+check "phase 02 delivery published the spec, the plan and an index" bash -c "git cat-file -e main:docs/plan/spec.md && git cat-file -e main:docs/plan/00-roadmap.md && git cat-file -e main:docs/plan/README.md"
+check "the published phase holds its marks and status" bash -c "git show main:docs/plan/phase-02-alpha.md | grep -q '^### \\[x\\] 02.1' && git show main:docs/plan/phase-02-alpha.md | grep -q '^status: done'"
+check "published paths are relative and the state folder is plain words (self-contained)" bash -c "git show main:docs/plan/phase-02-alpha.md | grep -qxF -- '- Read first: \`spec.md\`, \`00-roadmap.md\`, the \`CLAUDE.md\` template, local build state.'"
+check "the index links each phase with its title" bash -c "git show main:docs/plan/README.md | grep -qF -- '- [phase-02-alpha.md](phase-02-alpha.md): Alpha: with a colon in the title'"
+check "the published copy names no tooling" bash -c "! git grep -qi autopilot main -- docs/plan"
+check "the publish commit carries the trailer" bash -c "git log -1 --format=%B main -- docs/plan | grep -q '^Co-Authored-By: '"
 check "no commit touches local-only material" clean_history
 check "backup of phase 02 holds status: done" backup_has phase-02 phase-02-alpha.md '^status: done'
 check "backup after task 02.1 holds its mark" backup_has phase-02-task-02.1 phase-02-alpha.md '^### \[x\] 02.1'
@@ -316,6 +325,7 @@ check "owner's CLAUDE.local.md edit not flagged as tampering" bash -c "! grep -q
 check "owner's CLAUDE.local.md edit kept" grep -q "owner's tweak" CLAUDE.local.md
 check "back on main" test "$(git branch --show-current)" = main
 check "phase 03 done on disk" grep -q '^status: done' .autopilot/plan/phase-03-beta.md
+check "phase 03 delivery republished the plan" bash -c "git show main:docs/plan/phase-03-beta.md | grep -q '^status: done'"
 check "interrupted session's partial work reached main" git cat-file -e main:deliverables/partial-03.1.txt
 out="$(ap status 2>&1)"
 check "status shows 3 phases done" test "$(grep -c ' done ' <<<"$out")" -eq 3
@@ -443,6 +453,47 @@ check "backup of phase 05 holds status: done" backup_has phase-05 phase-05-delta
 check "the plan is not in git" not_in_git main:.autopilot/plan/phase-05-delta.md
 check "no commit on any ref touches local-only material" clean_history
 check "no commit quotes the local-only folder" bash -c "! git grep -q -F '$LOCAL_NOTES' main --"
+check "clean tree" test -z "$(git status --porcelain)"
+
+step "a blocked term in the plan stops delivery before it is published"
+cat >.autopilot/plan/phase-06-epsilon.md <<'EOF'
+---
+phase: 6
+title: "Epsilon"
+status: pending
+depends_on: [5]
+task_gates:
+  - "true"
+phase_gates:
+  - "true"
+---
+# Phase 06 — Epsilon
+
+Built with autopilot.
+
+## Tasks
+
+### [ ] 06.1 — Plain task
+**Priority:** P0
+
+**Acceptance criteria:**
+- [ ] criterion
+EOF
+set +e
+ap run --local >"$TMP/run7.log" 2>&1
+rc=$?
+set -e
+check "exits with code 4" test "$rc" -eq 4
+check "says the plan holds a protected word" grep -q "refusing to publish the plan to docs/plan/: it contains a protected word (autopilot)" "$TMP/run7.log"
+check "stop report written" grep -q "refusing to publish the plan" .autopilot/REPORT.md
+check "nothing published" bash -c "! git cat-file -e HEAD:docs/plan/phase-06-epsilon.md 2>/dev/null"
+sed -i 's/^Built with autopilot\.$/Built in one task./' .autopilot/plan/phase-06-epsilon.md
+set +e
+ap run --local >"$TMP/run8.log" 2>&1
+rc=$?
+set -e
+check "after the fix, resumes and exits with code 0" test "$rc" -eq 0
+check "phase 06 published on main" bash -c "git show main:docs/plan/phase-06-epsilon.md | grep -q '^Built in one task.$'"
 check "clean tree" test -z "$(git status --porcelain)"
 
 step "preflight refuses a repository that exposes local-only material"

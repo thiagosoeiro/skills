@@ -60,6 +60,8 @@ STATE_DIR=""
 CONFIG_FILE=""
 readonly STATE_REL=".autopilot"
 readonly PLAN_DIR="$STATE_REL/plan"
+# Where every delivered phase commits a copy of the spec and plan (tracked, unlike the plan itself).
+readonly PUBLISHED_PLAN_REL="docs/plan"
 
 # ----------------------------------------------------------------- configuration
 # Everything can be overridden by environment variables; the flags of `run` take precedence.
@@ -1964,6 +1966,51 @@ record_pr() { # phase-file pr-number — disk only, like mark_phase_done
 	backup_plan "phase-$(phase_num "$1")"
 }
 
+# The spec and plan as project documents: paths to them become relative, so links work in docs/plan/.
+# Self-contained mode also turns the state folder's other paths into plain words, since its name is blocked.
+published_copy() { # < source > copy
+	local s="${STATE_REL//./\\.}" rest="s#^##"
+	[[ $SELF_CONTAINED != 1 ]] || rest="s#\`?$s(/[^\` ]*)?\`?#local build state#g"
+	sed -E -e "s#$s/plan/##g" -e "s#$s/spec\\.md#spec.md#g" \
+		-e "s#\`$s/templates/([^\`]+)\`#the \`\\1\` template#g" -e "$rest"
+}
+
+published_index() { # dir -> README.md of the published plan
+	local f
+	printf '# Spec and plan\n\nThe written spec and the phased plan this project was built from, as they stood when the latest phase was delivered. In the phases, `[x]` marks a met criterion and `[-]` one not met or not applicable, with the reason beside it.\n\n'
+	[[ ! -f $1/spec.md ]] || printf -- '- [spec.md](spec.md): the requirements, numbered.\n'
+	for f in "$1"/*.md; do
+		case "${f##*/}" in
+		README.md | spec.md) ;;
+		00-roadmap.md) printf -- '- [00-roadmap.md](00-roadmap.md): scope, decisions, assumptions and the definition of done.\n' ;;
+		*) printf -- '- [%s](%s): %s\n' "${f##*/}" "${f##*/}" "$(fm_get "$f" title)" ;;
+		esac
+	done
+}
+
+# Commits the current spec and plan to docs/plan/ on the phase branch, so the pull request carries them.
+publish_plan() {
+	local tmp="$STATE_DIR/published-plan" src hit trailer=()
+	rm -rf "$tmp"
+	mkdir -p "$tmp"
+	for src in "$STATE_DIR/spec.md" "$REPO_ROOT/$PLAN_DIR"/*.md; do
+		[[ -f $src ]] && published_copy <"$src" >"$tmp/${src##*/}"
+	done
+	published_index "$tmp" >"$tmp/README.md"
+	if has_blocked_strings; then
+		hit="$(grep -rihoF -f "$BLOCKED_FILE" "$tmp" | head -1 || true)"
+		[[ -z $hit ]] || die "$EXIT_DELIVERY" "refusing to publish the plan to $PUBLISHED_PLAN_REL/: it contains a protected word ($hit); remove it from the plan and resume"
+	fi
+	mkdir -p "$REPO_ROOT/$PUBLISHED_PLAN_REL"
+	cp "$tmp"/*.md "$REPO_ROOT/$PUBLISHED_PLAN_REL/"
+	git add -- "$PUBLISHED_PLAN_REL" || die "$EXIT_DELIVERY" "could not stage $PUBLISHED_PLAN_REL/ (is it ignored?)"
+	git diff --cached --quiet -- "$PUBLISHED_PLAN_REL" && return 0
+	[[ -z $COMMIT_TRAILER ]] || trailer=(-m "$COMMIT_TRAILER")
+	git commit -q -m "docs(plan): publish the spec and plan" "${trailer[@]}" -- "$PUBLISHED_PLAN_REL" ||
+		die "$EXIT_DELIVERY" "could not commit $PUBLISHED_PLAN_REL/"
+	ok "spec and plan published to $PUBLISHED_PLAN_REL/"
+}
+
 # Neutral text built only from the title, the commit subjects (already guarded) and the gate results.
 fallback_pr() { # phase-file -> "title\nbody"
 	local f="$1"
@@ -2088,6 +2135,8 @@ merge_pr() {
 deliver_phase() {
 	local f="$1" br pr attempt=1
 	br="$(phase_branch "$f")"
+	# Here and not in run_phase, so a delivery resumed after a stop publishes too.
+	publish_plan
 	if [[ $LOCAL -eq 1 ]]; then
 		git checkout --quiet "$BASE_BRANCH"
 		git merge --quiet --ff-only "$br" || die "$EXIT_DELIVERY" "$br is not a fast-forward of $BASE_BRANCH"
