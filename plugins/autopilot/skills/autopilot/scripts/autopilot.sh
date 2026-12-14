@@ -30,7 +30,7 @@ if [[ ${BASH_VERSINFO[0]} -lt 4 || (${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO
 	exit 1
 fi
 
-readonly AUTOPILOT_VERSION="0.1.0"
+readonly AUTOPILOT_VERSION="0.2.0"
 
 # ----------------------------------------------------------------- exit codes
 readonly EXIT_OK=0
@@ -87,8 +87,9 @@ MAX_SESSIONS="${AUTOPILOT_MAX_SESSIONS:-200}"
 PROTECT_MAX_MB="${AUTOPILOT_PROTECT_MAX_MB:-50}"
 NOTIFY_CMD="${AUTOPILOT_NOTIFY_CMD:-}"
 QUIET="${AUTOPILOT_QUIET:-0}"
-# Multi-account setups: "owner" uses the gh token of the remote's owner and requires the git author
-# identity to contain that login; a login uses that account. Empty: gh's active account, no check.
+# Multi-account setups. Empty: the gh token of the remote's owner when that account is logged in to gh,
+# otherwise gh's active account. "owner": the remote owner's token, required, and the git author identity
+# must contain that login. A login: that account's token.
 GH_ACCOUNT="${AUTOPILOT_GH_ACCOUNT:-}"
 COMMIT_TRAILER="${AUTOPILOT_COMMIT_TRAILER-Co-Authored-By: Claude <noreply@anthropic.com>}"
 PR_FOOTER="${AUTOPILOT_PR_FOOTER-🤖 Generated with [Claude Code](https://claude.com/claude-code)}"
@@ -116,6 +117,8 @@ LOCK_DIR=""
 SESSIONS_STARTED=0
 EXPECTED_EMAIL=""
 GH_USER=""
+GH_USER_WHY=""
+REPORT_WRITTEN=0
 NEEDS_DOCKER=0
 ENVIRONMENT_NOTES=""
 
@@ -170,6 +173,7 @@ die() {
 	local code="$1"
 	shift
 	error "$@"
+	write_stop_report "$code" "$*" || true
 	notify "autopilot stopped (code $code): $*"
 	exit "$code"
 }
@@ -676,6 +680,24 @@ remote_owner() {
 	printf '%s\n' "${url%%/*}"
 }
 
+# Sets GH_USER, the account whose gh token delivery uses ("" = gh's active account), and GH_USER_WHY.
+resolve_gh_user() {
+	GH_USER=""
+	GH_USER_WHY="gh's active account"
+	case "$GH_ACCOUNT" in
+	"")
+		local owner
+		owner="$(remote_owner)"
+		if command -v gh >/dev/null 2>&1 && gh auth token --user "$owner" >/dev/null 2>&1; then
+			GH_USER="$owner"
+			GH_USER_WHY="the remote's owner, logged in to gh"
+		fi
+		;;
+	owner) GH_USER="$(remote_owner)" GH_USER_WHY="the remote's owner (AUTOPILOT_GH_ACCOUNT=owner)" ;;
+	*) GH_USER="$GH_ACCOUNT" GH_USER_WHY="AUTOPILOT_GH_ACCOUNT" ;;
+	esac
+}
+
 gh_() {
 	if [[ -n $GH_USER ]]; then
 		GH_TOKEN="$(gh auth token --user "$GH_USER")" gh "$@"
@@ -1078,16 +1100,16 @@ preflight_delivery() {
 	fi
 	has_remote || die "$EXIT_USAGE" "remote '$REMOTE' does not exist; add it, or deliver locally (--local)"
 	require_cmd gh
-	case "$GH_ACCOUNT" in
-	"") GH_USER="" ;;
-	owner) GH_USER="$(remote_owner)" ;;
-	*) GH_USER="$GH_ACCOUNT" ;;
-	esac
+	resolve_gh_user
 	if [[ -n $GH_USER ]]; then
+		info "gh account: $GH_USER ($GH_USER_WHY)"
 		local ident
 		ident="$(git var GIT_AUTHOR_IDENT)"
-		[[ ${ident,,} == *"${GH_USER,,}"* ]] ||
-			die "$EXIT_USAGE" "git identity '$ident' does not match the GitHub account $GH_USER (AUTOPILOT_GH_ACCOUNT); fix the identity for this repository first"
+		if [[ ${ident,,} != *"${GH_USER,,}"* ]]; then
+			[[ -z $GH_ACCOUNT ]] ||
+				die "$EXIT_USAGE" "git identity '$ident' does not match the GitHub account $GH_USER (AUTOPILOT_GH_ACCOUNT); fix the identity for this repository first"
+			warn "git identity '$ident' does not mention $GH_USER, whose token delivers the pull requests; set AUTOPILOT_GH_ACCOUNT=owner to make this an error"
+		fi
 		gh auth token --user "$GH_USER" >/dev/null 2>&1 ||
 			die "$EXIT_USAGE" "account '$GH_USER' is not logged in to gh (run: gh auth login)"
 	else
@@ -1773,6 +1795,7 @@ report_head() { # phase-file ("" = planning)
 }
 
 write_blocked_report() { # phase-file id json log
+	REPORT_WRITTEN=1
 	cat >"$STATE_DIR/REPORT.md" <<EOF
 # Autopilot stopped: blocked ($(date '+%Y-%m-%d %H:%M'))
 
@@ -1798,6 +1821,7 @@ EOF
 }
 
 write_exhausted_report() { # phase-file target failures
+	REPORT_WRITTEN=1
 	cat >"$STATE_DIR/REPORT.md" <<EOF
 # Autopilot stopped: attempts exhausted ($(date '+%Y-%m-%d %H:%M'))
 
@@ -1811,6 +1835,35 @@ $3
 
 ## How to resume
 Fix it by hand (or adjust the plan) and resume: \`/autopilot --resume\` or \`$ORIGIN_SCRIPT run\`.
+EOF
+	error "report: $(phase_rel "$STATE_DIR/REPORT.md")"
+}
+
+# The report of a stop whose caller wrote none of its own: delivery, budget, disk and the other exhaustions.
+write_stop_report() { # code message
+	case "$1" in "$EXIT_OK" | "$EXIT_USAGE" | "$EXIT_INTERRUPTED") return 0 ;; esac
+	[[ $REPORT_WRITTEN -eq 0 && -n $STATE_DIR && -d $STATE_DIR ]] || return 0
+	REPORT_WRITTEN=1
+	local resume
+	case "$1" in
+	"$EXIT_DELIVERY") resume="Fix the cause (the gh account or token, branch protection, a remote that moved, or a red CI) and resume" ;;
+	"$EXIT_BUDGET") resume="Raise the budget (\`--budget\`, or \`budget_usd\` in \`$STATE_REL/config\`) and resume" ;;
+	"$EXIT_DISK") resume="Free disk space (or adjust AUTOPILOT_MIN_FREE_GB) and resume" ;;
+	*) resume="Fix it by hand (or adjust the plan) and resume" ;;
+	esac
+	cat >"$STATE_DIR/REPORT.md" <<EOF
+# Autopilot stopped: code $1 ($(date '+%Y-%m-%d %H:%M'))
+
+- **Branch:** \`$(current_branch)\` @ $(git rev-parse --short HEAD 2>/dev/null)
+
+## Reason
+$2
+
+## Git state
+$(git_state_summary)
+
+## How to resume
+$resume: \`/autopilot --resume\` or \`$ORIGIN_SCRIPT run\`.
 EOF
 	error "report: $(phase_rel "$STATE_DIR/REPORT.md")"
 }
@@ -2209,6 +2262,10 @@ dry_run() {
 	echo "Session      : $CLAUDE_BIN -p --permission-mode $PERMISSION_MODE${MODEL:+ --model $MODEL}${EFFORT:+ --effort $EFFORT} (timeout ${SESSION_TIMEOUT}s, $MAX_ATTEMPTS attempts)"
 	echo "Review       : read-only code review of the phase diff after the phase gates (blocking findings → fix, gates, review again)"
 	echo "Delivery     : $([[ $LOCAL -eq 1 ]] && echo 'local merge' || echo "push + PR + CI$([[ $OPT_NO_MERGE -eq 1 ]] && echo ' (no merge)' || echo ' + merge --rebase')")"
+	if [[ $LOCAL -eq 0 ]] && has_remote; then
+		resolve_gh_user
+		echo "GitHub       : ${GH_USER:-active} account ($GH_USER_WHY)"
+	fi
 	echo "Self-contained: $([[ $SELF_CONTAINED == 1 ]] && echo on || echo off) · budget US\$ $TOTAL_BUDGET_USD (spent US\$ $(total_cost))"
 	echo "Local-only      : $(local_only_list)"
 	echo "Plan backup  : $PLAN_BACKUP_ROOT"

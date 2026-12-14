@@ -2,7 +2,14 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
-## autopilot 0.1.0 — unreleased
+## autopilot 0.2.0 — unreleased
+
+- Pull requests use the `gh` token of the remote's owner whenever that account is logged in to `gh`, so a different active account no longer stops delivery. `next` shows the account. `AUTOPILOT_GH_ACCOUNT=owner` still makes a mismatched git identity an error.
+- Every stop with code 2 to 6 writes `.autopilot/REPORT.md`, including delivery, budget, disk and exhausted gates or reviews, which wrote none before.
+- Code review: a user flow that cannot be completed, or needs a failed attempt first, is blocking; a test that only asserts a restriction imposed on the user no longer counts as proof that the restriction is right.
+- Planner defaults: a user interface gets an end-to-end test per main flow, run by a phase gate and CI; static paths answer errors in the API's format; a single-page app's HTML entry page is sent with `Cache-Control: no-cache`.
+
+## autopilot 0.1.0 — 2026-12-14
 
 - First public version, generalized from a loop proven on a Go + PostgreSQL service.
 - Planning session: brief (PDF, DOCX, Markdown, text or inline) → `spec.md` + phased plan, validated by code and sent back to the planner when invalid.
