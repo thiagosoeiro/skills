@@ -26,7 +26,7 @@ The other tasks of the phase belong to future sessions. Do not do them ahead of 
 - {{BLOCKED_RULE}}
 
 ## 3. Mark the task in the phase file (on disk only)
-The plan lives in `.autopilot/`, which git never sees. Mark progress by editing the file on disk; never `git add` it (`git add -f` is forbidden). The loop reads the checkboxes from disk, so the mark needs no commit.
+The plan lives in `.autopilot/`, which git never sees. Mark progress by editing the file on disk; never `git add` it (`git add -f` is forbidden). The loop reads the checkboxes from disk, so the mark needs no commit. `docs/plan/` holds the copy the loop publishes when the phase is delivered: never edit it.
 - change `### [ ] {{TASK_ID}}` to `### [x] {{TASK_ID}}`;
 - mark each acceptance criterion of the task `- [x]`. If a criterion does not apply or cannot be verified here, use `- [-] <criterion> (not applicable: <reason>)`. No `- [ ]` may remain in the task section;
 - do not touch the front matter (`status:`, `pr:`): only the loop changes it.

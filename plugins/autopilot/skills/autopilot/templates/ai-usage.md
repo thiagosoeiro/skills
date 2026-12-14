@@ -11,7 +11,7 @@ and name no tool, file or path of the loop. -->
 - <Anything else that wrote or checked code (linters, CI, a browser driven by the agent).>
 
 ## Workflow
-1. **Planning.** <How the requirements became a written spec and a phased plan, with acceptance criteria per task.>
+1. **Planning.** <How the requirements became a written spec and a phased plan, with acceptance criteria per task. Link the copy in [`docs/plan/`](plan/).>
 2. **One task per session.** <Each task ran in a fresh session with no memory of earlier ones; continuity lived in git and the plan.>
 3. **Verification outside the model.** <What was re-checked by code after every task: tests, the check command, commits, acceptance criteria.>
 4. **Code review per phase.** <A read-only review of each phase's diff before it landed, and what happened to blocking findings.>

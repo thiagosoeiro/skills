@@ -115,6 +115,7 @@ brief ──► planning session ──► spec.md + plan/ ──► validate (b
           │   for each task:   fresh session → commits + checkbox → verify (by code) → task gates
           │                    └─ any failure → fix session with the exact failure list (3 attempts)
           │   phase gates ─► read-only code review ─► blocking findings → fix → gates → review again
+          │   commit a copy of spec.md + plan/ to docs/plan/
           │   push ─► PR ─► wait for CI (red → fix session) ─► merge (or a local merge without a remote)
           └──────────────────────────────────────────────────────────────────────────────► next phase
 ```
@@ -133,6 +134,8 @@ Everything the loop keeps lives in `.autopilot/`, which git never sees:
 | `config` | the settings of this run |
 
 The plan is also backed up outside the repository after every task (`~/.autopilot-backups/<repo>`).
+
+The repository gets its own copy: when a phase is delivered, the loop commits `spec.md` and every plan file to `docs/plan/`, with an index and with the paths between them made relative, so a reviewer can read how the work was planned and which criteria each task met. The planner is told the copy is public. Before committing, the copy is checked against the blocked terms, and a hit stops the run (code 4) instead of publishing it.
 
 ## Briefs
 
@@ -173,7 +176,7 @@ The planner turns those last lines into settings: self-contained on, `notes/` lo
 | Flag | Default | Meaning |
 |---|---|---|
 | `--budget USD` | 25 | total spend cap for the run (`0` = no cap) |
-| `--self-contained` / `--no-self-contained` | off | the delivered repository references only what it contains |
+| `--self-contained` / `--no-self-contained` | off | the delivered repository references only what it contains (the spec and plan are still published to `docs/plan/`) |
 | `--local` | local only if there is no remote | merge each phase locally instead of push → PR → CI → merge |
 | `--plan-only` | | stop after planning so you can read and edit the plan |
 | `--exclude PATTERN` | | one more local-only path (gitignore syntax), repeatable |
@@ -193,7 +196,7 @@ Without Claude Code, the same script works from any terminal: `bash <skill>/scri
 | Everything in `.git/info/exclude`, plus `.autopilot/` and `CLAUDE.local.md` | never committed (checked on every task and again before every push); the sessions are denied read and write access |
 | `CLAUDE.local.md` | read by the sessions (Claude Code loads it), read-only (hash check); absolute paths it names outside the repository must never appear in tracked files, commit messages or PRs |
 | `--block-term` terms, and those the brief names | must never appear in tracked files, commit messages or PRs |
-| `--self-contained` | adds "autopilot" (and wording about the loop's plan and state) to the blocked terms, so the repository documents the project rather than the tool that built it; an AI-usage disclosure the brief asks for is still written, in generic terms |
+| `--self-contained` | adds "autopilot" (and wording about the loop's plan and state) to the blocked terms, so the repository documents the project rather than the tool that built it; an AI-usage disclosure the brief asks for is still written, in generic terms, and the `docs/plan/` copy is still published, with the paths of the loop's state turned into plain words |
 
 Local-only paths go in `.git/info/exclude`, not `.gitignore`: they belong to your machine, not to the project, so they do not belong in a file the project commits.
 

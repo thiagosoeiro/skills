@@ -14,7 +14,7 @@
 {{GATES_REPORT}}
 
 ## Audience and wording
-The PR must read like an ordinary engineering pull request written by the team. Do not mention a loop, sessions, the plan, phases, phase files, task ids or local-only paths ({{LOCAL_ONLY_PATHS}}). {{BLOCKED_RULE}} Text that breaks this is discarded and replaced with a plain fallback.
+The PR must read like an ordinary engineering pull request written by the team. Do not mention a loop, sessions, phases, phase files, task ids or local-only paths ({{LOCAL_ONLY_PATHS}}). The plan appears only as the documents in `docs/plan/`, when a commit updates them. {{BLOCKED_RULE}} Text that breaks this is discarded and replaced with a plain fallback.
 
 ## Format
 - **Title:** Conventional Commits, `<type>(<scope>): <short lowercase description>`.
