@@ -1,0 +1,69 @@
+# Glossary
+
+The words the skills in this repository use, so the code, the prompts and the docs say the same thing.
+
+## Autopilot
+
+**Brief**:
+What the user hands over: the requirements themselves, or a note that points to them and states settings in plain words.
+_Avoid_: prompt, input, request
+
+**Spec**:
+The requirements normalized from the brief into numbered, testable items, kept in `.autopilot/spec.md`. The loop reads the spec, never the brief.
+_Avoid_: requirements doc, PRD
+
+**Plan**:
+The roadmap plus the phase files that turn the spec into ordered, verifiable work.
+_Avoid_: backlog, todo list
+
+**Phase**:
+A slice of the plan that becomes one branch and one pull request and leaves the project working.
+_Avoid_: milestone, sprint, epic
+
+**Task**:
+A unit of a phase small enough for one session to finish, test and commit, with a deliverable and acceptance criteria.
+_Avoid_: ticket, step, story
+
+**Acceptance criterion**:
+A checkable statement a task must satisfy before it counts as done.
+_Avoid_: requirement (that word belongs to the spec)
+
+**Gate**:
+A command whose exit code decides whether a task or a phase may proceed.
+_Avoid_: check (too loose), test (a gate may run more than tests)
+
+**Session**:
+One `claude -p` process that starts with zero context, does one job and exits.
+_Avoid_: agent, iteration, run
+
+**Run**:
+One invocation of the loop, from start until it finishes or stops.
+_Avoid_: session, job
+
+**Fix session**:
+A session opened with the exact list of what the verification rejected, to repair it.
+_Avoid_: retry (a retry repeats; a fix session gets the failures)
+
+**Code review**:
+A read-only session that reviews a whole phase's diff before its pull request. Its blocking findings send the work back to a fix session.
+_Avoid_: audit, QA
+
+**Blocked term**:
+A string that nothing tracked, no commit message and no pull request may contain.
+_Avoid_: secret (secrets are a different problem)
+
+**Blocker**:
+An impediment only the owner can remove, such as a credential, a paid or irreversible action, or a business decision. It stops the run with code 2.
+_Avoid_: error, failure
+
+**Delivery**:
+Getting a finished phase into the base branch, either through push, pull request, CI and merge, or through a local merge.
+_Avoid_: deploy, release
+
+**Local-only path**:
+A path that must never be committed: everything `.git/info/exclude` lists, plus `.autopilot/` and `CLAUDE.local.md`.
+_Avoid_: ignored file (a `.gitignore` entry is shared with the project; a local-only path is not)
+
+**Self-contained**:
+A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked. An AI-usage disclosure the brief asks for is still written, describing the tools generically.
+_Avoid_: hidden mode

@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "PR title in English Conventional Commits: '<type>(<scope>): <short lowercase description>'. No mention of the plan, phases or local-only paths."
+    },
+    "body": {
+      "type": "string",
+      "description": "PR body in English Markdown, without the attribution footer (it is added for you). No mention of the plan, phases or local-only paths."
+    }
+  },
+  "required": ["title", "body"]
+}

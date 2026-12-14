@@ -1,0 +1,42 @@
+# skills
+
+**Claude Code skills for shipping real software with agents, where the result is verified by code rather than taken on the model's word.**
+
+Each skill here does one job end to end and holds the same bar: deterministic checks decide whether the work is done, not the model's own report.
+
+| Skill | What it does |
+|---|---|
+| [**/autopilot**](plugins/autopilot/skills/autopilot/README.md) | Give it a brief (a PDF, DOCX, Markdown or plain text) and get back reviewed, tested, merged pull requests, one phase at a time. A bash loop runs one fresh Claude Code session per task, re-runs your gates, reviews every phase before its PR, keeps local-only files out of git and survives usage limits and crashes. |
+
+## Install
+
+As a Claude Code plugin (recommended):
+
+```text
+/plugin marketplace add thiagosoeiro/skills
+/plugin install autopilot@thiagosoeiro
+```
+
+Or copy the skill folder by hand:
+
+```bash
+git clone https://github.com/thiagosoeiro/skills
+cp -R skills/plugins/autopilot/skills/autopilot ~/.claude/skills/autopilot
+```
+
+## Layout
+
+```text
+.claude-plugin/marketplace.json      the marketplace: one plugin per skill
+plugins/<name>/.claude-plugin/       the plugin manifest
+plugins/<name>/skills/<name>/        the skill: SKILL.md, scripts, prompts, tests and its README
+GLOSSARY.md                          the words these skills use, defined once
+```
+
+## Contributing
+
+Issues and pull requests are welcome. For `/autopilot`, run `bash plugins/autopilot/skills/autopilot/tests/selftest.sh` and shellcheck before opening a PR. CI runs both on Ubuntu and macOS.
+
+## License
+
+[MIT](LICENSE)

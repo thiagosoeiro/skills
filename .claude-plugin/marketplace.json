@@ -1,0 +1,17 @@
+{
+  "name": "thiagosoeiro",
+  "owner": { "name": "thiagosoeiro", "url": "https://github.com/thiagosoeiro" },
+  "metadata": {
+    "description": "Claude Code skills for shipping real software with agents: verified by code, not by the model's word."
+  },
+  "plugins": [
+    {
+      "name": "autopilot",
+      "source": "./plugins/autopilot",
+      "description": "Give it a brief, get back reviewed, tested, merged pull requests: a deterministic loop of zero-context Claude Code sessions where every claim is verified by code.",
+      "version": "0.1.0",
+      "category": "development",
+      "tags": ["autonomous", "loop", "spec-to-pr", "code-review", "tdd"]
+    }
+  ]
+}

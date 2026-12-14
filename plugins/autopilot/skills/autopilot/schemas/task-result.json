@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["done", "failed", "blocked"],
+      "description": "done: delivered, tested, checkboxes marked on disk and tree clean. failed: tried and could not make it green. blocked: an impediment only the owner can solve."
+    },
+    "task": { "type": "string", "description": "Task id (e.g. 02.1), or the fix target (phase, ci, review) in fix sessions." },
+    "summary": { "type": "string", "description": "3 to 6 lines: what was delivered and how it was validated; anything cut or deferred." },
+    "commits": { "type": "array", "items": { "type": "string" }, "description": "Short hash + subject of each commit of this session." },
+    "decisions": { "type": "array", "items": { "type": "string" }, "description": "Technical decisions taken, with the trade-off in one line and where it was recorded (ADR or comment)." },
+    "assumptions": { "type": "array", "items": { "type": "string" }, "description": "Assumptions taken about requirement gaps, with the file where they were recorded." },
+    "tests": { "type": "array", "items": { "type": "string" }, "description": "Test/gate commands run and their result." },
+    "blocker": { "type": "string", "description": "Only if status=blocked: the impediment and what the owner must do." },
+    "no_commit_reason": { "type": "string", "description": "Only if the task left no commit: why it needs no change to tracked files." }
+  },
+  "required": ["status", "task", "summary", "commits", "tests"]
+}

@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["done", "blocked"],
+      "description": "done: the spec and the plan are written. blocked: the requirements cannot be read at all."
+    },
+    "summary": { "type": "string", "description": "3 to 6 lines: what will be built, the stack and the phases." },
+    "phases": { "type": "array", "items": { "type": "string" }, "description": "Phase titles, in order." },
+    "assumptions": { "type": "array", "items": { "type": "string" }, "description": "The main assumptions taken about gaps in the brief." },
+    "deferred": { "type": "array", "items": { "type": "string" }, "description": "What was left out of scope, with one line of reasoning each." },
+    "blocker": { "type": "string", "description": "Only if status=blocked: what is missing and what the owner must do." },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Settings the brief states explicitly; null or empty when it says nothing.",
+      "properties": {
+        "self_contained": { "type": ["boolean", "null"], "description": "true if the brief asks to keep the build tooling out of the delivered repository; false if it asks to show it or to share the prompts." },
+        "delivery": { "type": ["string", "null"], "description": "local if the brief asks for local commits only." },
+        "budget_usd": { "type": ["number", "null"], "description": "Spending limit for the run, if stated." },
+        "blocked_terms": { "type": "array", "items": { "type": "string" }, "description": "Words that must never appear in the delivered repository." },
+        "local_only_paths": { "type": "array", "items": { "type": "string" }, "description": "Repository paths (gitignore patterns) that must never be committed." }
+      },
+      "required": ["self_contained", "delivery", "budget_usd", "blocked_terms", "local_only_paths"]
+    }
+  },
+  "required": ["status", "summary", "phases", "settings"]
+}

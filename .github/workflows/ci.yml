@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -x plugins/*/skills/*/scripts/*.sh plugins/*/skills/*/tests/*.sh
+
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools (macOS ships bash 3.2 and no GNU timeout)
+        if: runner.os == 'macOS'
+        run: brew install bash coreutils jq
+      - name: json manifests parse
+        run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/skills/*/schemas/*.json >/dev/null
+      - name: autopilot selftest
+        run: bash plugins/autopilot/skills/autopilot/tests/selftest.sh

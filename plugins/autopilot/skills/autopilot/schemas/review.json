@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "2 to 4 lines: what the change does and the overall assessment."
+    },
+    "findings": {
+      "type": "array",
+      "description": "One item per defect, most severe first. Empty when there is nothing to report.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": ["blocking", "nit"],
+            "description": "blocking: a concrete defect with a statable failure scenario; it sends the change back for a fix. nit: a note that never blocks."
+          },
+          "file": { "type": "string", "description": "Repository-relative path." },
+          "line": { "type": "integer", "description": "1-indexed line, when the finding has one." },
+          "summary": { "type": "string", "description": "The defect, in one or two sentences." },
+          "failure_scenario": { "type": "string", "description": "Concrete input or state and the wrong outcome." },
+          "suggested_fix": { "type": "string", "description": "The smallest correct fix." }
+        },
+        "required": ["severity", "file", "summary", "failure_scenario", "suggested_fix"]
+      }
+    }
+  },
+  "required": ["summary", "findings"]
+}

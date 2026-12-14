@@ -1,0 +1,10 @@
+{
+  "name": "autopilot",
+  "version": "0.1.0",
+  "description": "Give it a brief, get back reviewed, tested, merged pull requests: a deterministic loop of zero-context Claude Code sessions where every claim is verified by code.",
+  "author": { "name": "thiagosoeiro", "url": "https://github.com/thiagosoeiro" },
+  "homepage": "https://github.com/thiagosoeiro/skills/tree/main/plugins/autopilot/skills/autopilot",
+  "repository": "https://github.com/thiagosoeiro/skills",
+  "license": "MIT",
+  "keywords": ["autonomous", "loop", "agent", "spec", "pull-request", "code-review", "tdd", "ralph"]
+}
