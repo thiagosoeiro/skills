@@ -23,6 +23,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$(cd "$HERE/.." && pwd)"
 AP="$SKILL/scripts/autopilot.sh"
+manifest="$SKILL/../../.claude-plugin/plugin.json"
+VER="$(jq -r .version "$manifest")"
 TMP="$(mktemp -d)"
 trap '[[ -n ${AUTOPILOT_SELFTEST_KEEP:-} ]] || rm -rf "$TMP"' EXIT
 
@@ -190,6 +192,10 @@ backup_has() { # label file pattern -> the latest backup with that label has the
 }
 not_in_git() { ! git cat-file -e "$1" 2>/dev/null; }
 
+step "the skill's links match its manifest"
+check "SKILL_REPO_URL is the manifest's repository" grep -qxF "readonly SKILL_REPO_URL=\"$(jq -r .repository "$manifest")\"" "$AP"
+check "AUTOPILOT_VERSION is the manifest's version" grep -qxF "readonly AUTOPILOT_VERSION=\"$VER\"" "$AP"
+
 step "validate and dry-run change nothing"
 before="$(git rev-parse HEAD)"
 check "validate accepts the plan" bash -c "bash '$AP' validate >/dev/null"
@@ -270,6 +276,8 @@ check "backup after task 02.1 holds its mark" backup_has phase-02-task-02.1 phas
 check "phase 02 branch removed" bash -c "! git show-ref --verify --quiet refs/heads/feature/phase-02-alpha"
 check "stopped on the phase 03 branch" test "$(git branch --show-current)" = feature/phase-03-beta
 check "blocker report written" grep -q "owner cloud credential needed" .autopilot/REPORT.md
+check "the owner log records the run's settings" grep -q "run started: delivery by .*, self-contained on" .autopilot/owner-log.md
+check "the owner log records the stop for a decision" grep -q "stopped for an owner decision: .*owner cloud credential needed" .autopilot/owner-log.md
 check "clean tree" test -z "$(git status --porcelain)"
 check "lock released" test ! -d .autopilot/lock
 check "history follows the commit rules" bash -c "bash '$AP' check-commits main >/dev/null"
@@ -325,6 +333,8 @@ unset FAKE_LIMIT_TASKS FAKE_LIMIT_COUNT
 
 step "fourth run: nothing pending"
 check "exits with code 0 without sessions" bash -c "bash '$AP' run --local >/dev/null 2>&1"
+check "the final report says the run finished" grep -q "^# Autopilot finished" .autopilot/REPORT.md
+check "no AI-usage reminder without the document" bash -c "! grep -q 'Complete docs/ai-usage.md' .autopilot/REPORT.md"
 
 step "remote main moves and the phase branch is rebased on it, with local main left behind"
 # Regression: the saved task base is older than the rebase, and local main stayed behind the remote.
@@ -518,6 +528,11 @@ check "the published phase holds its marks and status" bash -c "git show main:do
 check "published paths are relative" bash -c "git show main:docs/plan/phase-01-setup.md | grep -qxF -- '- Read first: \`spec.md\`, \`00-roadmap.md\`, the \`CLAUDE.md\` template.'"
 check "the index links each phase with its title" bash -c "git show main:docs/plan/README.md | grep -qF -- '- [phase-01-setup.md](phase-01-setup.md): Setup'"
 check "the publish commit carries the trailer" bash -c "git log -1 --format=%B main -- docs/plan | grep -q '^Co-Authored-By: '"
+check "the AI-usage template links the prompts at the release tag" grep -qF "https://github.com/thiagosoeiro/skills/blob/autopilot-v$VER/plugins/autopilot/skills/autopilot/prompts/plan.md" .autopilot/templates/ai-usage.md
+check "every placeholder of the skill's links is filled" bash -c "! grep -q '{{' .autopilot/templates/ai-usage.md"
+check "someone else's repository does not claim the skill" bash -c "! grep -qE 'Designed and wrote|<!-- author -->' .autopilot/templates/ai-usage.md"
+check "the owner log records a local delivery" grep -q "run started: delivery by local merge" .autopilot/owner-log.md
+check "the final report repeats what the plan leaves to the owner" bash -c "grep -q '^# Autopilot finished' .autopilot/REPORT.md && grep -q 'Share the prompts the brief asks for.' .autopilot/REPORT.md"
 set +e
 ap start "Another brief" --foreground >"$TMP/start2.log" 2>&1
 rc=$?
@@ -571,6 +586,8 @@ step "part 2: --plan-only stops after planning, then run continues"
 plan_only="$TMP/plan-only"
 mkdir -p "$plan_only"
 cd "$plan_only"
+git init -q -b main
+git config user.name thiagosoeiro
 printf '# Brief\nBuild one deliverable file.\n' >"$TMP/brief.md"
 set +e
 ap start "$TMP/brief.md" --plan-only --foreground >"$TMP/start3.log" 2>&1
@@ -579,6 +596,7 @@ set -e
 check "exits with code 0 after planning" test "$rc" -eq 0
 check "says the plan is ready" grep -q "plan ready" "$TMP/start3.log"
 check "the brief file was copied" test -f .autopilot/input/brief.md
+check "the skill's author keeps the lines about writing it" bash -c "grep -q 'Designed and wrote, with AI assistance' .autopilot/templates/ai-usage.md && ! grep -q '<!-- author -->' .autopilot/templates/ai-usage.md"
 check "no phase branch, nothing delivered yet" test "$(git log --oneline | wc -l | tr -d ' ')" -eq 1
 check "validate accepts the generated plan" bash -c "bash '$AP' validate >/dev/null"
 set +e

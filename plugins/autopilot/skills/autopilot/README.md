@@ -60,7 +60,7 @@ A session that says "done" and fails any of these gets a fix session with the ex
 
 **5. Sessions cannot change their own rules.** The planner cannot commit. Task sessions cannot push, merge, rebase, switch branches, `git add -f` or call `gh`. If a session edits the loop's config, the brief, `CLAUDE.local.md` or a local-only file, a hash check catches it and the file is restored. Plan state (`status:`, `pr:`) belongs to the script alone.
 
-**6. Local-only files stay local.** Whatever your `.git/info/exclude` lists counts as local-only. It can never be committed, and the sessions are denied read and write access to it. If your `CLAUDE.local.md` mentions a folder outside the repository, nothing tracked may quote that path. `--self-contained` goes further: the delivered repository references only what it contains, with no "autopilot", plan or loop internals in commits, files or PR text. If the brief asks you to disclose AI usage or share prompts, that disclosure is still written, in generic terms. Details in [Local-only files](#local-only-files).
+**6. Local-only files stay local.** Whatever your `.git/info/exclude` lists counts as local-only. It can never be committed, and the sessions are denied read and write access to it. If your `CLAUDE.local.md` mentions a folder outside the repository, nothing tracked may quote that path. `--self-contained` goes further: the delivered repository references only what it contains, with no "autopilot", plan or loop internals in commits, files or PR text. It also writes no AI-usage document: if the brief asks for one, the plan leaves it to you and the final report reminds you. Details in [Local-only files](#local-only-files).
 
 **7. Built for unattended runs.**
 - Usage limit: it waits for the exact reset time, and the wait does not count as an attempt.
@@ -137,6 +137,8 @@ The plan is also backed up outside the repository after every task (`~/.autopilo
 
 Unless the run is self-contained, the repository gets its own copy: when a phase is delivered, the loop commits `spec.md` and every plan file to `docs/plan/`, with an index and with the paths between them made relative, so a reviewer can read how the work was planned and which criteria each task met. The planner is told the copy is public. Before committing, the copy is checked against the blocked terms, and a hit stops the run (code 4) instead of publishing it. To turn self-contained mode on in a project that already has `docs/plan/`, remove the folder first; otherwise the preflight refuses the repository for naming the tooling.
 
+The same goes for `docs/ai-usage.md`: unless the run is self-contained, the last phase writes it from a template, with a README section that links it. It says how the loop built the project, links every prompt at the release tag, and gives the owner's role: the settings chosen, each stop for an owner decision (the loop logs both in `.autopilot/owner-log.md`) and, when the repository's owner wrote the skill, that too. A run that delivers everything writes `.autopilot/REPORT.md` with what is left to you, such as adding to that document what you check after the run.
+
 ## Briefs
 
 A brief can be the requirements themselves, or a short note that points to them and sets a few options in plain words. The planner reads every file the brief names.
@@ -196,7 +198,7 @@ Without Claude Code, the same script works from any terminal: `bash <skill>/scri
 | Everything in `.git/info/exclude`, plus `.autopilot/` and `CLAUDE.local.md` | never committed (checked on every task and again before every push); the sessions are denied read and write access |
 | `CLAUDE.local.md` | read by the sessions (Claude Code loads it), read-only (hash check); absolute paths it names outside the repository must never appear in tracked files, commit messages or PRs |
 | `--block-term` terms, and those the brief names | must never appear in tracked files, commit messages or PRs |
-| `--self-contained` | adds "autopilot" (and wording about the loop's plan and state) to the blocked terms, so the repository documents the project rather than the tool that built it; an AI-usage disclosure the brief asks for is still written, in generic terms, and the spec and plan are not published to `docs/plan/` |
+| `--self-contained` | adds "autopilot" (and wording about the loop's plan and state) to the blocked terms, so the repository documents the project rather than the tool that built it; the spec and plan are not published to `docs/plan/`, and no AI-usage document is written (a disclosure the brief asks for is left to you) |
 
 Local-only paths go in `.git/info/exclude`, not `.gitignore`: they belong to your machine, not to the project, so they do not belong in a file the project commits.
 
