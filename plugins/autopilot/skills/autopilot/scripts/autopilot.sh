@@ -1967,12 +1967,10 @@ record_pr() { # phase-file pr-number — disk only, like mark_phase_done
 }
 
 # The spec and plan as project documents: paths to them become relative, so links work in docs/plan/.
-# Self-contained mode also turns the state folder's other paths into plain words, since its name is blocked.
 published_copy() { # < source > copy
-	local s="${STATE_REL//./\\.}" rest="s#^##"
-	[[ $SELF_CONTAINED != 1 ]] || rest="s#\`?$s(/[^\` ]*)?\`?#local build state#g"
+	local s="${STATE_REL//./\\.}"
 	sed -E -e "s#$s/plan/##g" -e "s#$s/spec\\.md#spec.md#g" \
-		-e "s#\`$s/templates/([^\`]+)\`#the \`\\1\` template#g" -e "$rest"
+		-e "s#\`$s/templates/([^\`]+)\`#the \`\\1\` template#g"
 }
 
 published_index() { # dir -> README.md of the published plan
@@ -1989,7 +1987,9 @@ published_index() { # dir -> README.md of the published plan
 }
 
 # Commits the current spec and plan to docs/plan/ on the phase branch, so the pull request carries them.
+# Self-contained mode keeps them local, like the rest of the state.
 publish_plan() {
+	[[ $SELF_CONTAINED != 1 ]] || return 0
 	local tmp="$STATE_DIR/published-plan" src hit trailer=()
 	rm -rf "$tmp"
 	mkdir -p "$tmp"

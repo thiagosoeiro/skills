@@ -64,6 +64,10 @@ _Avoid_: deploy, release
 A path that must never be committed: everything `.git/info/exclude` lists, plus `.autopilot/` and `CLAUDE.local.md`.
 _Avoid_: ignored file (a `.gitignore` entry is shared with the project; a local-only path is not)
 
+**Published plan**:
+The copy of the spec and plan committed to `docs/plan/` with each delivery, so a reviewer can read what the project was built from. Not made in self-contained mode.
+_Avoid_: plan export, docs copy
+
 **Self-contained**:
 A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked. An AI-usage disclosure the brief asks for is still written, describing the tools generically.
 _Avoid_: hidden mode
