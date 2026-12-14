@@ -90,6 +90,8 @@ $gates
 ---
 # Phase 01 — Setup
 
+- Read first: \`.autopilot/spec.md\`, \`.autopilot/plan/00-roadmap.md\`, \`.autopilot/templates/CLAUDE.md\`.
+
 ## Tasks
 
 ### [ ] 01.1 — Create the deliverable

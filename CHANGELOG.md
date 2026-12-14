@@ -7,7 +7,7 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 - Pull requests use the `gh` token of the remote's owner whenever that account is logged in to `gh`, so a different active account no longer stops delivery. `next` shows the account. `AUTOPILOT_GH_ACCOUNT=owner` still makes a mismatched git identity an error.
 - Every stop with code 2 to 6 writes `.autopilot/REPORT.md`, including delivery, budget, disk and exhausted gates or reviews, which wrote none before.
 - Code review: a user flow that cannot be completed, or needs a failed attempt first, is blocking; a test that only asserts a restriction imposed on the user no longer counts as proof that the restriction is right.
-- The spec and plan are published: when a phase is delivered, the loop commits a copy to `docs/plan/` with an index and relative paths, in every mode. Self-contained mode keeps it and turns the paths of the loop's state into plain words; a blocked term in the copy stops the run with code 4.
+- The spec and plan are published: when a phase is delivered, the loop commits a copy to `docs/plan/` with an index and relative paths. Self-contained mode keeps them local; a blocked term in the copy stops the run with code 4.
 - Planner defaults: a user interface gets an end-to-end test per main flow, run by a phase gate and CI; static paths answer errors in the API's format; a single-page app's HTML entry page is sent with `Cache-Control: no-cache`.
 
 ## autopilot 0.1.0 — 2026-12-14
