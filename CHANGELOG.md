@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 
 ## autopilot 0.2.0 — unreleased
 
+- Attribution covers every commit of the run: sessions get the commit trailer as Claude Code's attribution setting, so an empty `AUTOPILOT_COMMIT_TRAILER` no longer lets Claude Code add its own `Co-Authored-By` line, and a custom trailer is no longer doubled. With the trailer empty, a commit carrying AI attribution is rejected and sent to a fix session. `--no-attribution` (on `start` and `run`, saved for later runs) or the brief turns the trailer and the PR footer off; a value set in the environment still wins.
 - Pull requests use the `gh` token of the remote's owner whenever that account is logged in to `gh`, so a different active account no longer stops delivery. `next` shows the account. `AUTOPILOT_GH_ACCOUNT=owner` still makes a mismatched git identity an error.
 - Every stop with code 2 to 6 writes `.autopilot/REPORT.md`, including delivery, budget, disk and exhausted gates or reviews, which wrote none before.
 - Code review: a user flow that cannot be completed, or needs a failed attempt first, is blocking; a test that only asserts a restriction imposed on the user no longer counts as proof that the restriction is right.

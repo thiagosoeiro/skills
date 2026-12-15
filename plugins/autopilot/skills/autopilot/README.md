@@ -183,6 +183,7 @@ The planner turns those last lines into settings: self-contained on, `notes/` lo
 | `--plan-only` | | stop after planning so you can read and edit the plan |
 | `--exclude PATTERN` | | one more local-only path (gitignore syntax), repeatable |
 | `--block-term TERM` | | a term nothing tracked may contain, repeatable |
+| `--no-attribution` | off | no AI co-author trailer on any commit and no footer on pull requests; also a flag of `--resume` |
 | `--model M`, `--effort E` | your defaults | model and effort of the sessions |
 | `--no-merge` | | open the PR, wait for CI, and stop for a human review |
 | `--skip-p1` | | cut tasks the plan marked `P1` (nice to have) |
@@ -190,6 +191,8 @@ The planner turns those last lines into settings: self-contained on, `notes/` lo
 Without Claude Code, the same script works from any terminal: `bash <skill>/scripts/autopilot.sh start <brief>`, then `run`, `status`, `next` (a dry run that shows the next prompt), `validate` and `stop`. Run it with `help` for every option and environment variable.
 
 **Several GitHub accounts?** When the remote's owner is logged in to `gh`, the loop uses that account's token, whatever account is active; otherwise it uses the active one. `next` shows which. Set `AUTOPILOT_GH_ACCOUNT=owner` to require the owner's token and to refuse to start when your git identity belongs to a different account, or set it to a login to use that account.
+
+**Attribution.** `AUTOPILOT_COMMIT_TRAILER` and `AUTOPILOT_PR_FOOTER` govern every commit and pull request of the run, the sessions' included: the loop passes the trailer to Claude Code as its attribution setting and rejects a commit that carries any other AI attribution when the trailer is empty. Set either to an empty value, or use `--no-attribution` (or say so in the brief) for none. A value set in the environment wins over the flag.
 
 ## Local-only files
 

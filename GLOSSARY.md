@@ -68,6 +68,10 @@ _Avoid_: ignored file (a `.gitignore` entry is shared with the project; a local-
 The copy of the spec and plan committed to `docs/plan/` with each delivery, so a reviewer can read what the project was built from. Not made in self-contained mode.
 _Avoid_: plan export, docs copy
 
+**Attribution**:
+The lines that credit the AI on commits (the trailer) and on pull requests (the footer). The owner sets them; empty means none anywhere in the run, whoever makes the commit.
+_Avoid_: signature, co-author line
+
 **Self-contained**:
 A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked, and no AI-usage document. An AI disclosure the brief asks for is left to the owner.
 _Avoid_: hidden mode

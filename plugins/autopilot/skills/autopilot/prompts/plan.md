@@ -122,6 +122,7 @@ Fill `settings` with what the brief states explicitly; use `null` (or an empty l
 - `self_contained`: the brief asks to keep the build tooling (automation, AI agent, this loop) out of the delivered repository → `true`; asks to show it or to share the prompts → `false`.
 - `delivery`: `local` if the brief asks for local commits only (no pull requests); otherwise `null`.
 - `budget_usd`: a spending limit for the run, if stated.
+- `attribution`: `false` if the brief asks that commits and pull requests carry no AI attribution (no co-author trailer, no "generated with" footer); otherwise `null`.
 - `blocked_terms`: names that must never appear in the delivered repository (for example an unrelated project, a person or a company the brief says to keep out).
 - `local_only_paths`: repository paths (gitignore patterns) the brief says must never be committed.
 

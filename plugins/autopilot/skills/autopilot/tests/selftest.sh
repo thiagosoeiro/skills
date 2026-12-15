@@ -17,7 +17,10 @@
 # Part 2, from a brief: `start` in an empty directory (git init, planning, a rejected plan fixed by a
 # second planning session, settings from the brief, the loop, local delivery, the spec and plan
 # published to docs/plan/ with relative paths); a blocked term in the plan stops delivery before it is
-# published; `start` refusing a second plan; --plan-only then `run`; `validate`; a detached `start` that outlives its shell.
+# published; --no-attribution (a session that adds Claude Code's own trailer is rejected and fixed; the
+# setting survives a later run; the environment wins over it); `start` refusing a second plan;
+# --plan-only then `run --no-attribution`; `validate`; a detached `start` that outlives its shell and
+# reads attribution off from the brief.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,7 +66,7 @@ export AUTOPILOT_TRANSIENT_MARGIN=0
 export AUTOPILOT_PLAN_BACKUP_DIR="$TMP/backups"
 export FAKE_STATE_DIR="$TMP/fake"
 chmod +x "$AP" "$HERE/fake-claude.sh"
-unset AUTOPILOT_NOTIFY_CMD AUTOPILOT_MODEL AUTOPILOT_REPO AUTOPILOT_GH_ACCOUNT AUTOPILOT_TOTAL_BUDGET_USD || true
+unset AUTOPILOT_NOTIFY_CMD AUTOPILOT_MODEL AUTOPILOT_REPO AUTOPILOT_GH_ACCOUNT AUTOPILOT_TOTAL_BUDGET_USD AUTOPILOT_COMMIT_TRAILER AUTOPILOT_PR_FOOTER || true
 
 # A local-only folder outside the repository, named by CLAUDE.local.md: nothing tracked may quote it.
 LOCAL_NOTES="$TMP/local-notes"
@@ -528,6 +531,7 @@ check "the published phase holds its marks and status" bash -c "git show main:do
 check "published paths are relative" bash -c "git show main:docs/plan/phase-01-setup.md | grep -qxF -- '- Read first: \`spec.md\`, \`00-roadmap.md\`, the \`CLAUDE.md\` template.'"
 check "the index links each phase with its title" bash -c "git show main:docs/plan/README.md | grep -qF -- '- [phase-01-setup.md](phase-01-setup.md): Setup'"
 check "the publish commit carries the trailer" bash -c "git log -1 --format=%B main -- docs/plan | grep -q '^Co-Authored-By: '"
+check "sessions get the run's trailer as Claude Code's attribution" grep -qF '{"attribution":{"commit":"Co-Authored-By: Claude <noreply@anthropic.com>","pr":""}}' "$FAKE_STATE_DIR/args-task.txt"
 check "the AI-usage template links the prompts at the release tag" grep -qF "https://github.com/thiagosoeiro/skills/blob/autopilot-v$VER/plugins/autopilot/skills/autopilot/prompts/plan.md" .autopilot/templates/ai-usage.md
 check "every placeholder of the skill's links is filled" bash -c "! grep -q '{{' .autopilot/templates/ai-usage.md"
 check "someone else's repository does not claim the skill" bash -c "! grep -qE 'Designed and wrote|<!-- author -->' .autopilot/templates/ai-usage.md"
@@ -582,6 +586,57 @@ check "after the fix, resumes and exits with code 0" test "$rc" -eq 0
 check "phase 02 published on main" bash -c "git show main:docs/plan/phase-02-second.md | grep -q '^Built in one task.$'"
 check "clean tree" test -z "$(git status --porcelain)"
 
+step "part 2: --no-attribution keeps AI attribution out of every commit"
+no_attr="$TMP/no-attribution"
+mkdir -p "$no_attr"
+cd "$no_attr"
+rm -f "$FAKE_STATE_DIR/first-01.1" "$FAKE_STATE_DIR/first-02.1"
+export FAKE_ATTRIBUTION_TASKS="01.1"
+set +e
+ap start "Build one deliverable file." --no-attribution --foreground >"$TMP/start-noattr.log" 2>&1
+rc=$?
+set -e
+unset FAKE_ATTRIBUTION_TASKS
+no_ai_attribution() { ! git log --format=%B main | grep -qiE 'co-authored-by|generated with'; }
+check "exits with code 0" test "$rc" -eq 0
+check "the setting is saved" grep -qx 'attribution=0' .autopilot/config
+check "sessions tell Claude Code to add no attribution" grep -qF '{"attribution":{"commit":"","pr":""}}' "$FAKE_STATE_DIR/args-task.txt"
+check "a commit with Claude Code's own trailer is rejected" grep -q "AI attribution in the message, which this run leaves out: Co-Authored-By: Claude Fake" "$TMP/start-noattr.log"
+check "no commit on main carries AI attribution" no_ai_attribution
+cat >.autopilot/plan/phase-02-second.md <<'EOF'
+---
+phase: 2
+title: "Second"
+status: pending
+depends_on: [1]
+task_gates:
+  - "true"
+phase_gates:
+  - "true"
+---
+# Phase 02 — Second
+
+## Tasks
+
+### [ ] 02.1 — Plain task
+**Priority:** P0
+
+**Acceptance criteria:**
+- [ ] criterion
+EOF
+check "next shows attribution off" bash -c "bash '$AP' next | grep -q 'attribution off'"
+check "a trailer set in the environment wins over the setting" bash -c "AUTOPILOT_COMMIT_TRAILER='Co-Authored-By: Bot <bot@example.com>' bash '$AP' next | grep -q 'attribution on'"
+rm -f "$FAKE_STATE_DIR/args-task.txt"
+set +e
+ap run >"$TMP/run-noattr.log" 2>&1
+rc=$?
+set -e
+check "a later run without the flag exits with code 0" test "$rc" -eq 0
+check "and keeps attribution off" grep -qF '{"attribution":{"commit":"","pr":""}}' "$FAKE_STATE_DIR/args-task.txt"
+check "phase 02 reached main without attribution" bash -c "git cat-file -e main:deliverables/02.1.txt && ! git log --format=%B main | grep -qiE 'co-authored-by|generated with'"
+check "check-commits rejects an AI trailer when attribution is off" bash -c "git commit -q --allow-empty -m 'chore: tidy' -m 'Co-Authored-By: Claude <noreply@anthropic.com>' && ! bash '$AP' check-commits HEAD~1..HEAD >/dev/null 2>&1"
+git reset -q --hard HEAD~1
+
 step "part 2: --plan-only stops after planning, then run continues"
 plan_only="$TMP/plan-only"
 mkdir -p "$plan_only"
@@ -600,11 +655,13 @@ check "the skill's author keeps the lines about writing it" bash -c "grep -q 'De
 check "no phase branch, nothing delivered yet" test "$(git log --oneline | wc -l | tr -d ' ')" -eq 1
 check "validate accepts the generated plan" bash -c "bash '$AP' validate >/dev/null"
 set +e
-ap run >"$TMP/start3-run.log" 2>&1
+ap run --no-attribution >"$TMP/start3-run.log" 2>&1
 rc=$?
 set -e
 check "run continues from the plan" test "$rc" -eq 0
 check "the deliverable reached main" git cat-file -e main:deliverables/01.1.txt
+check "run --no-attribution saves the setting" grep -qx 'attribution=0' .autopilot/config
+check "and no commit carries AI attribution" bash -c "! git log --format=%B main | grep -qiE 'co-authored-by|generated with'"
 
 step "part 2: validate reports a broken plan"
 sed -i.bak 's/^### \[x\] 01.1 — Create the deliverable/### [x] 1.1 Create the deliverable/' .autopilot/plan/phase-01-setup.md
@@ -620,10 +677,12 @@ step "part 2: a detached start outlives the shell that launched it"
 detached="$TMP/detached"
 mkdir -p "$detached"
 cd "$detached"
+export FAKE_PLAN_SETTINGS='{"self_contained": null, "delivery": null, "budget_usd": null, "attribution": false, "blocked_terms": [], "local_only_paths": []}'
 set +e
 out="$(ap start "Build one deliverable file." 2>&1)"
 rc=$?
 set -e
+unset FAKE_PLAN_SETTINGS
 check "start returns at once (code 0)" test "$rc" -eq 0
 check "prints the pid and the commands" grep -q "running in the background (pid" <<<"$out"
 for _ in $(seq 1 90); do
@@ -633,6 +692,7 @@ done
 check "the detached run finished the work" bash -c "git cat-file -e main:deliverables/01.1.txt"
 check "its output went to .autopilot/console.log" grep -q "work done" .autopilot/console.log
 check "status shows no active run" bash -c "bash '$AP' status | grep -q 'not running'"
+check "attribution off from the brief saved" grep -qx 'attribution=0' .autopilot/config
 
 }
 

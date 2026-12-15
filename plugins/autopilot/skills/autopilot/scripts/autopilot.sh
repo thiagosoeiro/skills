@@ -106,6 +106,7 @@ OPT_ONLY_PHASE=""
 OPT_UNTIL_PHASE=""
 OPT_MAX_PHASES=""
 OPT_NO_MERGE=0
+OPT_NO_ATTRIBUTION=0
 OPT_LOCAL=""
 OPT_BUDGET=""
 OPT_SKIP_P1=0
@@ -291,6 +292,11 @@ resolve_settings() {
 	TOTAL_BUDGET_USD="${TOTAL_BUDGET_USD:-$DEFAULT_BUDGET_USD}"
 	PLAN_ONLY="$(config_get plan_only)"
 	PLAN_ONLY="${PLAN_ONLY:-0}"
+	# Attribution off (flag or brief) empties both, unless the environment sets them, even to "".
+	if [[ $(config_get attribution) == 0 ]]; then
+		COMMIT_TRAILER="${AUTOPILOT_COMMIT_TRAILER-}"
+		PR_FOOTER="${AUTOPILOT_PR_FOOTER-}"
+	fi
 }
 
 # =============================================================================
@@ -749,7 +755,9 @@ ensure_phase_branch() {
 }
 
 # check_commits <range> -> prints the offenders; returns 1 if any.
-# Two rules: Conventional Commits on the subject, and no blocked string anywhere in the message.
+# Rules: Conventional Commits on the subject, no blocked string anywhere in the message, and, when the
+# commit trailer is empty, no AI attribution (Claude Code adds its own unless told not to).
+readonly AI_ATTRIBUTION_RE='^co-authored-by:.*(claude|anthropic)|generated with \[?claude code'
 check_commits() {
 	local range="$1" bad c
 	# The regex applies to the whole subject (anchored at ^), so it is applied to the subject field only.
@@ -760,6 +768,14 @@ check_commits() {
 			if git log -1 --format=%B "$c" | grep -iqF -f "$BLOCKED_FILE"; then
 				[[ -z $bad ]] || bad+=$'\n'
 				bad+="$(git log -1 --format='%h %s' "$c") (message contains a protected word: $(git log -1 --format=%B "$c" | grep -ioF -f "$BLOCKED_FILE" | head -1))"
+			fi
+		done < <(git rev-list "$range")
+	fi
+	if [[ -z $COMMIT_TRAILER ]]; then
+		while IFS= read -r c; do
+			if git log -1 --format=%B "$c" | grep -iqE "$AI_ATTRIBUTION_RE"; then
+				[[ -z $bad ]] || bad+=$'\n'
+				bad+="$(git log -1 --format='%h %s' "$c") (AI attribution in the message, which this run leaves out: $(git log -1 --format=%B "$c" | grep -iE "$AI_ATTRIBUTION_RE" | head -1))"
 			fi
 		done < <(git rev-list "$range")
 	fi
@@ -1329,6 +1345,8 @@ run_session() {
 		args+=(--permission-mode "$PERMISSION_MODE" --disallowedTools "${DISALLOWED_TOOLS[@]}" "${DENY_RULES[@]}")
 		;;
 	esac
+	# Claude Code adds its own attribution to the commits a session makes: make it exactly the run's.
+	args+=(--settings "$(jq -cn --arg c "$COMMIT_TRAILER" '{attribution: {commit: $c, pr: ""}}')")
 	[[ -n $MODEL ]] && args+=(--model "$MODEL")
 	[[ -n $EFFORT ]] && args+=(--effort "$EFFORT")
 	[[ -n $SESSION_BUDGET_USD ]] && args+=(--max-budget-usd "$SESSION_BUDGET_USD")
@@ -1437,7 +1455,7 @@ verify_common() {
 	tree_dirty && fail_verify "The working tree was left dirty; commit what is deliverable and remove the rest:
 $(git status --short | head -20)"
 	if bad="$(check_commits "$base..HEAD")"; then :; else
-		fail_verify "Commits that break the commit rules (Conventional Commits; no protected word in the message). Redo them with \`git reset --soft $base\` and new commits:
+		fail_verify "Commits that break the commit rules (Conventional Commits; no protected word in the message; no AI attribution when the run leaves it out). Redo them with \`git reset --soft $base\` and new commits:
 $bad"
 	fi
 	authors="$(git log --format='%ae' "$base..HEAD" | sort -u | grep -vxF "$EXPECTED_EMAIL" || true)"
@@ -1530,6 +1548,8 @@ apply_plan_settings() { # json
 	[[ -n $(config_get local) || $v != local ]] || config_set local 1
 	v="$(jq -r '.settings.budget_usd // empty' <<<"$1")"
 	[[ -n $(config_get budget_usd) || -z $v ]] || ! is_number "$v" || config_set budget_usd "$v"
+	v="$(jq -r 'if .settings.attribution == false then "0" else "" end' <<<"$1")"
+	[[ -n $(config_get attribution) || -z $v ]] || config_set attribution 0
 	while IFS= read -r w; do config_add blocked-terms "$w"; done < <(jq -r '.settings.blocked_terms[]? // empty' <<<"$1")
 	while IFS= read -r w; do ensure_excluded "$w"; done < <(jq -r '.settings.local_only_paths[]? // empty' <<<"$1")
 	resolve_settings
@@ -2248,6 +2268,8 @@ run_phase() {
 cmd_run() {
 	parse_run_flags "$@"
 	require_repo
+	# Saved, so a later run or --resume keeps it.
+	[[ $OPT_NO_ATTRIBUTION -eq 0 || $OPT_DRY_RUN -eq 1 ]] || config_set attribution 0
 	trap on_exit EXIT
 	trap on_signal INT TERM
 	preflight_common
@@ -2359,7 +2381,7 @@ dry_run() {
 		resolve_gh_user
 		echo "GitHub       : ${GH_USER:-active} account ($GH_USER_WHY)"
 	fi
-	echo "Self-contained: $([[ $SELF_CONTAINED == 1 ]] && echo on || echo off) · budget US\$ $TOTAL_BUDGET_USD (spent US\$ $(total_cost))"
+	echo "Self-contained: $([[ $SELF_CONTAINED == 1 ]] && echo on || echo off) · budget US\$ $TOTAL_BUDGET_USD (spent US\$ $(total_cost)) · attribution $([[ -n $COMMIT_TRAILER ]] && echo on || echo off)"
 	echo "Local-only      : $(local_only_list)"
 	echo "Plan backup  : $PLAN_BACKUP_ROOT"
 }
@@ -2376,6 +2398,7 @@ parse_run_flags() {
 		--timeout) SESSION_TIMEOUT="${2:?--timeout needs seconds}"; shift ;;
 		--budget) OPT_BUDGET="${2:?--budget needs US dollars}"; shift ;;
 		--no-merge) OPT_NO_MERGE=1 ;;
+		--no-attribution) OPT_NO_ATTRIBUTION=1 ;;
 		--local) OPT_LOCAL=1 ;;
 		--skip-p1) OPT_SKIP_P1=1 ;;
 		--dry-run) OPT_DRY_RUN=1 ;;
@@ -2411,13 +2434,14 @@ init_repo() {
 }
 
 cmd_start() {
-	local input="" origin="" tmp foreground=0 plan_only=0 self_contained="" local_="" budget="" a run_args=()
+	local input="" origin="" tmp foreground=0 plan_only=0 self_contained="" local_="" budget="" attribution="" a run_args=()
 	local excludes=() words=()
 	while [[ $# -gt 0 ]]; do
 		case "$1" in
 		--self-contained) self_contained=1 ;;
 		--no-self-contained) self_contained=0 ;;
 		--local) local_=1 ;;
+		--no-attribution) attribution=0 ;;
 		--budget) budget="${2:?--budget needs US dollars}"; shift ;;
 		--exclude) excludes+=("${2:?--exclude needs a path pattern}"); shift ;;
 		--block-term) words+=("${2:?--block-term needs a term}"); shift ;;
@@ -2466,6 +2490,7 @@ cmd_start() {
 	[[ -z $self_contained ]] || config_set self_contained "$self_contained"
 	[[ -z $local_ ]] || config_set local "$local_"
 	[[ -z $budget ]] || config_set budget_usd "$budget"
+	[[ -z $attribution ]] || config_set attribution "$attribution"
 	config_set plan_only "$plan_only"
 	for a in "${words[@]}"; do config_add blocked-terms "$a"; done
 	install_templates
@@ -2627,6 +2652,7 @@ Flags of start (saved in .autopilot/config; they win over the brief):
   --budget USD     total budget for the run (default 25; 0 = no limit)
   --exclude PAT    one more local-only path (gitignore pattern), repeatable
   --block-term T    a term nothing tracked may contain, repeatable
+  --no-attribution no AI trailer on commits, no footer on PRs (also a flag of run)
   --plan-only      stop after planning, so you can review the plan; then `run`
   --foreground     run in this terminal instead of the background
 
@@ -2646,7 +2672,8 @@ AUTOPILOT_MAX_ATTEMPTS (3), AUTOPILOT_SESSION_TIMEOUT (7200), AUTOPILOT_SESSION_
 AUTOPILOT_TOTAL_BUDGET_USD, AUTOPILOT_GATE_TIMEOUT (3600), AUTOPILOT_CI_TIMEOUT (3600),
 AUTOPILOT_TRANSIENT_MAX_WAIT (21600), AUTOPILOT_TRANSIENT_MARGIN (60), AUTOPILOT_MIN_FREE_GB (10; 0
 disables), AUTOPILOT_BUILD_CACHE_MAX (5GB), AUTOPILOT_PROTECT_MAX_MB (50), AUTOPILOT_GH_ACCOUNT
-(empty | owner | <login>), AUTOPILOT_COMMIT_TRAILER, AUTOPILOT_PR_FOOTER, AUTOPILOT_NOTIFY_CMD (gets
+(empty | owner | <login>), AUTOPILOT_COMMIT_TRAILER and AUTOPILOT_PR_FOOTER (every commit and PR of
+the run, the sessions' included; empty = none; set, they win over --no-attribution), AUTOPILOT_NOTIFY_CMD (gets
 $AUTOPILOT_MSG), AUTOPILOT_CLAUDE_BIN, AUTOPILOT_BASE_BRANCH (main), AUTOPILOT_REMOTE (origin),
 AUTOPILOT_PLAN_BACKUP_DIR (~/.autopilot-backups/<repo name>).
 

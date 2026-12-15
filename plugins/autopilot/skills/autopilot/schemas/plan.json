@@ -20,10 +20,11 @@
         "self_contained": { "type": ["boolean", "null"], "description": "true if the brief asks to keep the build tooling out of the delivered repository; false if it asks to show it or to share the prompts." },
         "delivery": { "type": ["string", "null"], "description": "local if the brief asks for local commits only." },
         "budget_usd": { "type": ["number", "null"], "description": "Spending limit for the run, if stated." },
+        "attribution": { "type": ["boolean", "null"], "description": "false if the brief asks for no AI attribution (co-author trailer, generated-with footer) on commits or PRs." },
         "blocked_terms": { "type": "array", "items": { "type": "string" }, "description": "Words that must never appear in the delivered repository." },
         "local_only_paths": { "type": "array", "items": { "type": "string" }, "description": "Repository paths (gitignore patterns) that must never be committed." }
       },
-      "required": ["self_contained", "delivery", "budget_usd", "blocked_terms", "local_only_paths"]
+      "required": ["self_contained", "delivery", "budget_usd", "attribution", "blocked_terms", "local_only_paths"]
     }
   },
   "required": ["status", "summary", "phases", "settings"]
