@@ -40,6 +40,8 @@ A skill is instructions Claude follows, often with broad permissions. An update 
 
 For the same reason, its catalog of known tools is declarative and ships inside the plugin. It is never downloaded at check time, and it never holds a shell command that runs.
 
+The report also reaches Claude (see [Where the report appears](#where-the-report-appears)), and its versions come from registries and repositories nobody here controls. So a version is accepted only as a plain version string: letters, digits and `. + - _`, up to 40 characters. Anything else, such as a release tag carrying text meant for Claude, becomes a check failure and its text is dropped. Control characters, such as terminal escapes, are removed from the whole report. The commands in the report are built only from local data: the catalog, your config and the names of what is installed.
+
 ## What it checks
 
 It reads every skill in `~/.claude/skills` (following symlinks) and every user-scope plugin Claude Code has installed. For each skill it tries these **update sources** in order, and uses the first that matches:
@@ -86,6 +88,14 @@ The hook runs when Claude Code starts. It checks again when:
 Otherwise it shows the last report, which costs a fraction of a second.
 
 A check has a 40-second budget, under the hook's 60-second limit. When the budget runs out, what is left is reported as incomplete and checked within the hour. Two sessions that start together do not both check: one takes a lock, and the other shows the last report. A lock left by a session that died is taken over after two minutes. Without network, the report says so in one line and tries again within the hour. When GitHub's rate limit is spent, it says when the limit resets. A corrupt or old-format JSON file is reported, and everything else is still checked. If the cache folder cannot be written, the check runs without a cache.
+
+## Where the report appears
+
+The hook hands the same report over twice:
+- as a message on your screen at session start;
+- as context for Claude, with a note to mention it briefly in its first reply, in your language, and never to run the commands unless you ask.
+
+Some interfaces that run Claude Code, such as Orca's chat, drop the on-screen message of a hook that succeeded. The second copy reaches you there through Claude's first reply. In a terminal you see both. When there is nothing to report, neither is sent, so a session with everything current costs no context.
 
 ## Configuration
 
@@ -144,7 +154,8 @@ When you install a skill, prefer an installer that records where it came from: a
 - `npx skills` sources are compared on GitHub only. One from elsewhere shows under **Not checked**.
 - A plugin whose code lives outside its marketplace's repository is read from GitHub over HTTPS without credentials, so a private one shows under **Check failures**.
 - When uv or pip upgrades a tool that is not in the catalog, the command comes with a reminder to re-run the tool's own skill install. The plugin cannot know that command.
-- Version order follows semantic versioning, with PEP 440 pre-releases sorted before their release. Post-releases (`1.0.post1`) are compared as pre-releases.
+- Version order follows semantic versioning, with PEP 440 pre-releases sorted before their release. Post-releases (`1.0.post1`) are compared as pre-releases. A PEP 440 epoch (`1!2.0`) is outside the accepted characters and shows under **Check failures**.
+- The plugin reports its own updates like any other plugin's. A version that broke the check itself could not report the fix: if the report stops appearing, update it by hand with `claude plugin marketplace update thiagosoeiro && claude plugin update skill-updates@thiagosoeiro`.
 
 ## Testing the skill itself
 
@@ -152,4 +163,4 @@ When you install a skill, prefer an installer that records where it came from: a
 bash plugins/skill-updates/skills/skill-updates/tests/selftest.sh
 ```
 
-About 85 checks with fake `gh`, `curl`, `uv` and `pip` answering from fixtures, and marketplaces that are real git clones. The fake home has a space in its path. No network. It takes under a minute on Linux and about three on Windows.
+About 90 checks with fake `gh`, `curl`, `uv` and `pip` answering from fixtures, and marketplaces that are real git clones. The fake home has a space in its path. No network. It takes under a minute on Linux and about three on Windows.

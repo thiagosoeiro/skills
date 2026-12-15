@@ -103,5 +103,5 @@ The list of known tools shipped inside the plugin, telling where each one's inst
 _Avoid_: registry (that word is for PyPI, npm and GitHub releases), database
 
 **Report**:
-What the check prints: updates available, each **Pin** with a newer release, skills with no **Update source**, and check failures. Empty when there is nothing to say.
+What the check finds: updates available, each **Pin** with a newer release, skills with no **Update source**, and check failures. Shown to the user at session start and also given to the agent as context, so it reaches the user even where the interface hides the first. Empty when there is nothing to say.
 _Avoid_: notification, alert
