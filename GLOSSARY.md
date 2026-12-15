@@ -87,3 +87,17 @@ _Avoid_: signature, co-author line
 **Self-contained**:
 A mode in which the delivered repository references only what it contains: no mention of the loop, its plan or its state in anything tracked, and no AI-usage document. An AI disclosure the brief asks for is left to the owner.
 _Avoid_: hidden mode
+
+## Skill updates
+
+**Update source**:
+Where an installed skill or plugin gets its newer versions from, and what the check compares it against: the user's config, the `npx skills` lock, a uv tool, a pip package or a plugin marketplace.
+_Avoid_: origin, upstream, provider
+
+**Pin**:
+A version fixed by the installer's own record, such as a uv receipt's `==1.0.8`. A pinned skill is reported, never offered an update.
+_Avoid_: lock (the `npx skills` lock records where a skill came from, not a fixed version)
+
+**Report**:
+What the check prints: updates available, each **Pin** with a newer release, skills with no **Update source**, and check failures. Empty when there is nothing to say.
+_Avoid_: notification, alert

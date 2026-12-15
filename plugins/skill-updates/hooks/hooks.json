@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/skills/skill-updates/scripts/skill-updates.sh\" --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

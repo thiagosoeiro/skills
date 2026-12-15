@@ -2,6 +2,10 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.1.0 — unreleased
+
+- First version. A SessionStart hook checks, at most once a day, every skill in `~/.claude/skills` and every user-scope plugin against its update source: `npx skills` (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI), a plugin marketplace without auto-update (against the version it publishes), or commands in `~/.claude/skill-updates.json`. The report lists updates with the command to apply each, pinned versions, skills with no update source, and checks that failed. It never updates anything. `/skill-updates` runs the check on demand.
+
 ## autopilot 0.2.0 — unreleased
 
 - macOS is no longer checked by CI: the macOS runner queue took 5 to 75 minutes for a 2.5-minute selftest. macOS stays supported and its code paths stay in place (see `docs/adr/0001-macos-out-of-ci.md`).
