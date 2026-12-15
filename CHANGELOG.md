@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 
 ## autopilot 0.2.0 — unreleased
 
+- macOS is no longer checked by CI: the macOS runner queue took 5 to 75 minutes for a 2.5-minute selftest. macOS stays supported and its code paths stay in place (see `docs/adr/0001-macos-out-of-ci.md`).
 - Attribution covers every commit of the run: sessions get the commit trailer as Claude Code's attribution setting, so an empty `AUTOPILOT_COMMIT_TRAILER` no longer lets Claude Code add its own `Co-Authored-By` line, and a custom trailer is no longer doubled. With the trailer empty, a commit carrying AI attribution is rejected and sent to a fix session. `--no-attribution` (on `start` and `run`, saved for later runs) or the brief turns the trailer and the PR footer off; a value set in the environment still wins.
 - A run interrupted mid-session (`autopilot stop`, Ctrl+C, SIGTERM) resumes without deleting `.autopilot/session-integrity.sha256` by hand: the check of the interrupted session ignores the per-run snapshots in `.autopilot/bin/`, which the next run adds and prunes itself. Editing any other protected file still stops the run.
 - Pull requests use the `gh` token of the remote's owner whenever that account is logged in to `gh`, so a different active account no longer stops delivery. `next` shows the account. `AUTOPILOT_GH_ACCOUNT=owner` still makes a mismatched git identity an error.

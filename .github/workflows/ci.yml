@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest] # macOS is out of CI for now: docs/adr/0001-macos-out-of-ci.md
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

@@ -35,7 +35,7 @@ GLOSSARY.md                          the words these skills use, defined once
 
 ## Contributing
 
-Issues and pull requests are welcome. For `/autopilot`, run `bash plugins/autopilot/skills/autopilot/tests/selftest.sh` and shellcheck before opening a PR. CI runs both on Ubuntu and macOS.
+Issues and pull requests are welcome. For `/autopilot`, run `bash plugins/autopilot/skills/autopilot/tests/selftest.sh` and shellcheck before opening a PR. CI runs both on Ubuntu; macOS is not checked by CI (see [ADR 0001](docs/adr/0001-macos-out-of-ci.md)).
 
 ## License
 

@@ -67,7 +67,7 @@ A session that says "done" and fails any of these gets a fix session with the ex
 - Crash or reboot mid-task: run it again and it resumes the half-done work.
 - Disk filling up: it prunes Docker caches first.
 - Budget: a hard dollar cap, US$ 25 by default.
-- Platforms: Windows (Git Bash), macOS and Linux. The run is detached, so closing Claude Code does not stop it.
+- Platforms: Windows (Git Bash), macOS (not checked by CI) and Linux. The run is detached, so closing Claude Code does not stop it.
 
 **8. A clear reason for every stop.** Each stop has an exit code and a `.autopilot/REPORT.md` that says what happened and how to resume. A blocker only you can solve is code 2, such as a paid account or a business decision. Code 3 means attempts ran out, 4 delivery failed, 5 the budget is spent and 6 the disk is full.
 
@@ -244,4 +244,4 @@ cp -R skills/plugins/autopilot/skills/autopilot ~/.claude/skills/autopilot
 bash tests/selftest.sh
 ```
 
-The selftest runs the whole loop in temporary repositories against a fake Claude. It covers planning, every rejection path, resumes, usage limits, rebases, the local-only guards and the detached start. It needs no network and costs nothing. CI runs it on Ubuntu and macOS, together with shellcheck.
+The selftest runs the whole loop in temporary repositories against a fake Claude. It covers planning, every rejection path, resumes, usage limits, rebases, the local-only guards and the detached start. It needs no network and costs nothing. CI runs it on Ubuntu, together with shellcheck; macOS is not checked by CI (see [ADR 0001](../../../../docs/adr/0001-macos-out-of-ci.md)).
