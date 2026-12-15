@@ -20,7 +20,7 @@ LOCK="$HOME/.agents/.skill-lock.json"
 TIMEOUT="${SKILL_UPDATES_TIMEOUT:-10}"
 
 updates=() pinned=() nosource=() failures=()
-declare -A cfg=() lock=() uv_pkg=() uv_ver=() pip_ver=() tree=() market=()
+declare -A cfg=() lock=() uv_pkg=() uv_ver=() pip_ver=() tree=()
 pip_loaded=0
 
 # jq.exe on Windows ends lines with CRLF.
@@ -158,45 +158,63 @@ check_skills() {
 }
 
 # --- plugins from marketplaces without auto-update ----------------------------------------------------
-remote_plugin_version() { # repo plugin -> version published upstream
-	local repo=$1 plugin=$2 kind val ref r
-	if [[ -z ${market[$repo]+x} ]]; then
-		market[$repo]=$(http_get "https://raw.githubusercontent.com/$repo/HEAD/.claude-plugin/marketplace.json") || return 1
-	fi
-	# The entry's version, or where its plugin.json lives: "path <dir>" or "repo <owner/name> <ref>".
-	IFS=$'\t' read -r kind val ref < <(jqr -r --arg p "$plugin" '
+# The marketplace is read from the clone Claude Code keeps of it, after a `git fetch` of its default
+# branch: the same git credentials Claude Code installs with, so private and non-GitHub marketplaces
+# work. The fetch moves FETCH_HEAD only; the checkout Claude Code uses stays as it is.
+fetch_market() { # marketplace clone -> 0 when FETCH_HEAD holds the remote default branch
+	local loc=$1 t=()
+	command -v timeout >/dev/null 2>&1 && t=(timeout "$((TIMEOUT * 3))")
+	GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never "${t[@]}" git -C "$loc" fetch --quiet origin HEAD 2>/dev/null
+}
+
+market_version() { # marketplace clone, plugin -> version published upstream
+	local loc=$1 plugin=$2 kind val ref
+	# The entry's version, or where its plugin.json lives: "path <dir>" in the marketplace, or
+	# "repo <owner/name> <ref>" on GitHub.
+	IFS=$'\t' read -r kind val ref < <(git -C "$loc" show FETCH_HEAD:.claude-plugin/marketplace.json 2>/dev/null | jqr -r --arg p "$plugin" '
 		.plugins[] | select(.name == $p) |
 		if .version then ["version", .version]
 		elif (.source | type) == "string" then ["path", (.source | sub("^\\./"; "") | sub("/$"; ""))]
 		elif .source.repo then ["repo", .source.repo, (.source.ref // "HEAD")]
 		elif (.source.url // "" | test("github\\.com")) then
 			["repo", (.source.url | capture("github\\.com[/:](?<r>[^/]+/[^/]+?)(\\.git)?$").r), (.source.ref // "HEAD")]
-		else ["none", ""] end | @tsv' <<<"${market[$repo]}")
+		else ["none", ""] end | @tsv')
 	case $kind in
-	version) echo "$val" && return 0 ;;
-	path) r=$repo ref=HEAD ;;
-	repo) r=$val val="" ;;
+	version) echo "$val" ;;
+	path) git -C "$loc" show "FETCH_HEAD:${val:+$val/}.claude-plugin/plugin.json" 2>/dev/null | jqr -r '.version // empty' ;;
+	# shortcut: a plugin hosted outside its marketplace is read over HTTPS without credentials, so a
+	# private one fails the check; fetch its repository with git too if that comes up.
+	repo) http_get "https://raw.githubusercontent.com/$val/$ref/.claude-plugin/plugin.json" | jqr -r '.version // empty' ;;
 	*) return 1 ;;
 	esac
-	http_get "https://raw.githubusercontent.com/$r/$ref/${val:+$val/}.claude-plugin/plugin.json" | jqr -r '.version // empty'
 }
 
 check_plugins() {
 	local installed="$CLAUDE_DIR/plugins/installed_plugins.json" known="$CLAUDE_DIR/plugins/known_marketplaces.json"
-	local settings="$CLAUDE_DIR/settings.json" key have repo latest
+	local settings="$CLAUDE_DIR/settings.json" key have loc mkt latest
 	[[ -f $installed ]] || return 0
 	[[ -f $settings ]] || settings=/dev/null
 	[[ -f $known ]] || known=/dev/null
+	declare -A fetched=()
 	# One row per user-scope plugin that is enabled and whose marketplace does not auto-update.
 	# shortcut: only Anthropic's official marketplace defaults to auto-update; a marketplace added from
 	# claude.ai does too but leaves no trace in these files, so it is checked like a third-party one.
-	while IFS=$'\t' read -r key have repo; do
-		if [[ -z $repo ]]; then
-			nosource+=("$key: its marketplace is not on GitHub, not checked")
-		elif ! latest=$(remote_plugin_version "$repo" "${key%@*}") || [[ -z $latest ]]; then
-			failures+=("$key: could not read the version published in $repo")
+	while IFS=$'\t' read -r key have loc; do
+		mkt=${key#*@}
+		[[ -n $loc ]] && command -v cygpath >/dev/null 2>&1 && loc=$(cygpath -u "$loc")
+		if [[ -z $loc ]] || ! git -C "$loc" rev-parse --git-dir >/dev/null 2>&1; then
+			nosource+=("$key: its marketplace has no git clone here, not checked")
+			continue
+		fi
+		if [[ -z ${fetched[$mkt]+x} ]]; then
+			fetch_market "$loc" && fetched[$mkt]=ok || fetched[$mkt]=failed
+		fi
+		if [[ ${fetched[$mkt]} == failed ]]; then
+			failures+=("$key: could not fetch its marketplace $mkt (network, or git credentials that need a prompt)")
+		elif ! latest=$(market_version "$loc" "${key%@*}") || [[ -z $latest ]]; then
+			failures+=("$key: could not read the version $mkt publishes")
 		elif newer "$latest" "$have"; then
-			updates+=("$key ($have -> $latest): claude plugin marketplace update ${key#*@} && claude plugin update $key")
+			updates+=("$key ($have -> $latest): claude plugin marketplace update $mkt && claude plugin update $key")
 		fi
 	done < <(jqr -rn --slurpfile s "$settings" --slurpfile k "$known" --slurpfile i "$installed" '
 		($s[0] // {}) as $set | ($k[0] // {}) as $mk |
@@ -206,7 +224,7 @@ check_plugins() {
 			| map(select(. != null)) | first) as $auto |
 		select($auto != true) |
 		.value[] | select(.scope == "user") |
-		[$key, .version, ($mk[$m].source | if .source == "github" then .repo else "" end)] | @tsv')
+		[$key, .version, ($mk[$m].installLocation // "")] | @tsv')
 }
 
 report() {
@@ -221,7 +239,7 @@ report() {
 
 run_check() {
 	local tool
-	for tool in jq curl; do
+	for tool in jq curl git; do
 		command -v "$tool" >/dev/null 2>&1 || { echo "skill-updates: $tool is not installed, nothing was checked"; return 0; }
 	done
 	load_files

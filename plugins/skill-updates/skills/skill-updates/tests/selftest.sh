@@ -93,12 +93,44 @@ cat >"$C/skill-updates.json" <<'EOF'
 }}
 EOF
 
-# --- plugins ------------------------------------------------------------------------------------------
+# --- plugins: marketplaces are git clones whose remote moved on after the clone ------------------------
+export GIT_CONFIG_GLOBAL="$TMP/gitconfig" GIT_CONFIG_NOSYSTEM=1
+git config --global user.name Selftest
+git config --global user.email selftest@example.com
+git config --global init.defaultBranch main
+git config --global core.autocrlf false
+M="$C/plugins/marketplaces"
+publish() { # remote/path content: write a file in a remote marketplace and commit it
+	mkdir -p "$(dirname "$TMP/remotes/$1")"
+	printf '%s' "$2" >"$TMP/remotes/$1"
+	git -C "$TMP/remotes/${1%%/*}" add -A && git -C "$TMP/remotes/${1%%/*}" commit -qm update
+}
+for m in third urlmkt broken; do git init -q "$TMP/remotes/$m"; done
+publish third/.claude-plugin/marketplace.json '{"plugins": [{"name": "old", "version": "1.0.0", "source": "./old"}]}'
+publish urlmkt/.claude-plugin/marketplace.json '{"plugins": [
+  {"name": "viaurl", "source": {"source": "url", "url": "https://github.com/u/viaurl.git", "ref": "stable"}}]}'
+publish broken/.claude-plugin/marketplace.json '{"plugins": []}'
+for m in third urlmkt broken; do git clone -q "$TMP/remotes/$m" "$M/$m"; done
+mkdir -p "$M/dirmkt"
+rm -rf "$TMP/remotes/broken"
+# Upstream moves after the clone: the check must read the fetched branch, not the checkout.
+publish third/.claude-plugin/marketplace.json '{"plugins": [
+  {"name": "old", "version": "1.2.0", "source": "./old"},
+  {"name": "uptodate", "version": "2.0.0", "source": "./up"},
+  {"name": "viapath", "source": "./"},
+  {"name": "nested", "source": "./plugins/nested/"},
+  {"name": "off", "version": "9.9.9", "source": "./off"}]}'
+publish third/.claude-plugin/plugin.json '{"version": "5.4.0"}'
+publish third/plugins/nested/.claude-plugin/plugin.json '{"version": "0.3.0"}'
+stub "https://raw.githubusercontent.com/u/viaurl/stable/.claude-plugin/plugin.json" '{"version": "1.72.0"}'
+
 cat >"$C/plugins/installed_plugins.json" <<'EOF'
 {"version": 2, "plugins": {
   "old@third":        [{"scope": "user", "version": "1.0.0"}],
   "uptodate@third":   [{"scope": "user", "version": "2.0.0"}],
   "viapath@third":    [{"scope": "user", "version": "5.3.3"}],
+  "nested@third":     [{"scope": "user", "version": "0.2.0"}],
+  "vanished@third":   [{"scope": "user", "version": "1.0.0"}],
   "viaurl@urlmkt":    [{"scope": "user", "version": "1.71.0"}],
   "off@third":        [{"scope": "user", "version": "0.1.0"}],
   "projectonly@third":[{"scope": "project", "version": "0.0.1"}],
@@ -108,29 +140,18 @@ cat >"$C/plugins/installed_plugins.json" <<'EOF'
   "local@dirmkt":     [{"scope": "user", "version": "1.0.0"}]
 }}
 EOF
-cat >"$C/plugins/known_marketplaces.json" <<'EOF'
-{
-  "third": {"source": {"source": "github", "repo": "t/market"}},
-  "urlmkt": {"source": {"source": "github", "repo": "u/market"}},
-  "claude-plugins-official": {"source": {"source": "github", "repo": "anthropics/claude-plugins-official"}},
-  "automkt": {"source": {"source": "github", "repo": "a/market"}},
-  "broken": {"source": {"source": "github", "repo": "b/market"}},
-  "dirmkt": {"source": {"source": "directory", "path": "/somewhere"}}
-}
-EOF
+jq -n --arg m "$M" '{
+  third: {source: {source: "github", repo: "t/market"}, installLocation: "\($m)/third"},
+  urlmkt: {source: {source: "git", url: "https://example.com/u/market.git"}, installLocation: "\($m)/urlmkt"},
+  "claude-plugins-official": {source: {source: "github", repo: "anthropics/claude-plugins-official"}, installLocation: "\($m)/official"},
+  automkt: {source: {source: "github", repo: "a/market"}, installLocation: "\($m)/automkt"},
+  broken: {source: {source: "github", repo: "b/market"}, installLocation: "\($m)/broken"},
+  dirmkt: {source: {source: "directory", path: "/somewhere"}, installLocation: "\($m)/dirmkt"}
+}' >"$C/plugins/known_marketplaces.json"
 cat >"$C/settings.json" <<'EOF'
 {"enabledPlugins": {"off@third": false, "old@third": true},
  "extraKnownMarketplaces": {"automkt": {"source": {"source": "github", "repo": "a/market"}, "autoUpdate": true}}}
 EOF
-stub "https://raw.githubusercontent.com/t/market/HEAD/.claude-plugin/marketplace.json" '{"plugins": [
-  {"name": "old", "version": "1.2.0", "source": "./old"},
-  {"name": "uptodate", "version": "2.0.0", "source": "./up"},
-  {"name": "viapath", "source": "./"},
-  {"name": "off", "version": "9.9.9", "source": "./off"}]}'
-stub "https://raw.githubusercontent.com/t/market/HEAD/.claude-plugin/plugin.json" '{"version": "5.4.0"}'
-stub "https://raw.githubusercontent.com/u/market/HEAD/.claude-plugin/marketplace.json" '{"plugins": [
-  {"name": "viaurl", "source": {"source": "url", "url": "https://github.com/u/viaurl.git", "ref": "stable"}}]}'
-stub "https://raw.githubusercontent.com/u/viaurl/stable/.claude-plugin/plugin.json" '{"version": "1.72.0"}'
 
 # --- the report ---------------------------------------------------------------------------------------
 echo "== text report"
@@ -148,16 +169,19 @@ check "config: current and latest commands" has "configured (0.6.4 -> 0.6.7): to
 check "config: ignore skips the skill" lacks "ignored"
 check "a skill with no source is listed as not checked" has "mystery: no update source"
 check "synced skills and folders without SKILL.md are skipped" bash -c '! grep -qE "synced|notaskill" <<<"$1"' _ "$out"
-check "plugin: marketplace version newer" has "old@third (1.0.0 -> 1.2.0): claude plugin marketplace update third && claude plugin update old@third"
+check "plugin: marketplace version newer, read from the fetched branch" has "old@third (1.0.0 -> 1.2.0): claude plugin marketplace update third && claude plugin update old@third"
+check "plugin: the marketplace checkout is left as it was" grep -q '"1.0.0"' "$M/third/.claude-plugin/marketplace.json"
 check "plugin: up to date says nothing" lacks "uptodate@third"
-check "plugin: version from plugin.json at a relative source" has "viapath@third (5.3.3 -> 5.4.0)"
-check "plugin: version from plugin.json at a url source and ref" has "viaurl@urlmkt (1.71.0 -> 1.72.0)"
+check "plugin: version from plugin.json at the marketplace root" has "viapath@third (5.3.3 -> 5.4.0)"
+check "plugin: version from plugin.json in a subfolder" has "nested@third (0.2.0 -> 0.3.0)"
+check "plugin: a plugin the marketplace no longer lists is a check failure" has "vanished@third: could not read the version third publishes"
+check "plugin: version from plugin.json at a url source and ref, marketplace not on GitHub" has "viaurl@urlmkt (1.71.0 -> 1.72.0)"
 check "plugin: a disabled plugin is skipped" lacks "off@third"
 check "plugin: project-scope installs are skipped" lacks "projectonly"
 check "plugin: the official marketplace auto-updates by default" lacks "official@"
 check "plugin: autoUpdate true in settings is skipped" lacks "auto@automkt"
-check "plugin: an unreadable marketplace is a check failure" has "lost@broken: could not read the version published in b/market"
-check "plugin: a marketplace not on GitHub is not checked" has "local@dirmkt: its marketplace is not on GitHub"
+check "plugin: a marketplace that cannot be fetched is a check failure" has "lost@broken: could not fetch its marketplace broken"
+check "plugin: a marketplace with no git clone is not checked" has "local@dirmkt: its marketplace has no git clone here"
 
 # --- the hook -----------------------------------------------------------------------------------------
 echo "== hook"

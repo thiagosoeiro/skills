@@ -27,7 +27,7 @@ When everything is up to date it prints nothing.
 /plugin install skill-updates@thiagosoeiro
 ```
 
-Needs `bash`, `jq` and `curl`. `gh`, when logged in, raises GitHub's rate limit from 60 to 5000 requests an hour. On Windows, Claude Code runs the hook in Git Bash.
+Needs `bash`, `git`, `jq` and `curl`. `gh`, when logged in, raises GitHub's rate limit from 60 to 5000 requests an hour. On Windows, Claude Code runs the hook in Git Bash.
 
 `/skill-updates` runs the check on demand, without waiting for the next day.
 
@@ -47,11 +47,13 @@ It reads every skill in `~/.claude/skills` (following symlinks), and every user-
 | `npx skills` | an entry in `~/.agents/.skill-lock.json` from a GitHub source | the installed folder hash against the folder's git tree hash on the default branch | `npx skills update -g <skill>` |
 | uv tool | a `uv tool` whose package or one of whose commands has the skill's name | installed version against PyPI | `uv tool upgrade <package>` |
 | pip package | a pip package with the skill's name | installed version against PyPI | `pip install -U <package>` |
-| Plugin marketplace | every installed plugin, unless its marketplace auto-updates | installed version against the version the marketplace publishes (the entry, or the plugin's `plugin.json`) | `claude plugin marketplace update ... && claude plugin update ...` |
+| Plugin marketplace | every installed plugin, unless its marketplace auto-updates | installed version against the version the marketplace publishes on its default branch (the entry, or the plugin's `plugin.json`) | `claude plugin marketplace update ... && claude plugin update ...` |
 
 A skill that matches none of them is listed under **Not checked**, so a new skill never goes stale silently.
 
 A **pin** is respected. When the uv receipt pins a version (`uv tool install tool==1.0.8`), a newer release shows under **Pinned, not upgraded**, with no command.
+
+A marketplace is read from the git clone Claude Code keeps of it in `~/.claude/plugins/marketplaces/`, after a `git fetch` of its default branch. The fetch uses the same git credentials Claude Code installs with, so private and non-GitHub marketplaces work, and it never prompts: a credential that needs a prompt is a check failure. The fetch only moves `FETCH_HEAD`; the checkout Claude Code loads plugins from stays as it is.
 
 A source it cannot reach is reported under **Check failures** and never skipped quietly.
 
@@ -90,7 +92,8 @@ The commands in this file run on every check, so treat the file as code.
 
 - The daily check runs when Claude Code starts and holds the start for a few seconds, once a day. Most of that time goes to starting processes on Git Bash. Later sessions that day reuse the report.
 - A marketplace added from claude.ai auto-updates but leaves no trace in the local files, so its plugins are checked like a third-party marketplace's.
-- Only GitHub-hosted sources are compared. A marketplace or a `npx skills` source elsewhere shows under **Not checked**.
+- `npx skills` sources are compared on GitHub only; one elsewhere shows under **Not checked**.
+- A plugin hosted outside its marketplace's repository is read from GitHub over HTTPS without credentials, so a private one shows under **Check failures**.
 
 ## Testing the skill itself
 
