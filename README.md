@@ -7,7 +7,7 @@ Each skill here does one job end to end and holds the same bar: deterministic ch
 | Skill | What it does |
 |---|---|
 | [**/autopilot**](plugins/autopilot/skills/autopilot/README.md) | Give it a brief (a PDF, DOCX, Markdown or plain text) and get back reviewed, tested, merged pull requests, one phase at a time. A bash loop runs one fresh Claude Code session per task, re-runs your gates, reviews every phase before its PR, keeps local-only files out of git and survives usage limits and crashes. |
-| [**/skill-updates**](plugins/skill-updates/skills/skill-updates/README.md) | Once a day at session start, tells you which installed skills and plugins have a newer version upstream (`npx skills`, uv and pip tools, plugin marketplaces without auto-update, or your own check), with the command that applies each one. It reports and never updates: a skill changes what Claude does, so you decide when. |
+| [**/skill-updates**](plugins/skill-updates/skills/skill-updates/README.md) | Once a day at session start, tells you which installed skills and plugins have a newer version upstream (`npx skills`, uv and pip tools, git clones, tools in its own catalog, and plugin marketplaces without auto-update, private ones included), with the command that applies each one. It reports and never updates: a skill changes what Claude does, so you decide when. |
 
 ## Install
 

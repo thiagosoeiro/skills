@@ -1,0 +1,22 @@
+{
+  "$comment": "Tools that install their own skill. Declarative only: `current` names a file in the skill or a command as an argument list (run without a shell); `latest` names a registry; `update` and `refresh` are only shown to the user, never run. Add a tool with a pull request; see README.md, section Catalog.",
+  "tools": [
+    {
+      "skills": ["composio-cli"],
+      "about": "Composio CLI; its installer writes the skill and records the release in .composio-release-tag",
+      "current": { "file": ".composio-release-tag" },
+      "latest": { "github-release": "ComposioHQ/composio", "tag-prefix": "@composio/cli@" },
+      "update": "composio upgrade"
+    },
+    {
+      "skills": ["graphify"],
+      "about": "graphify (PyPI graphifyy); `graphify install` rewrites the skill for the current platform",
+      "refresh": "graphify install"
+    },
+    {
+      "skills": ["browser-use"],
+      "about": "Browser Use CLI (PyPI browser-use); `browser-use skill install` rewrites the skill",
+      "refresh": "browser-use skill install"
+    }
+  ]
+}
