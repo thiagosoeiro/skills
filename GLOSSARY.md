@@ -64,6 +64,18 @@ _Avoid_: deploy, release
 A path that must never be committed: everything `.git/info/exclude` lists, plus `.autopilot/` and `CLAUDE.local.md`.
 _Avoid_: ignored file (a `.gitignore` entry is shared with the project; a local-only path is not)
 
+**Protected file**:
+A local file no session may change: the spec, the settings, the brief, the snapshots, the owner log and `CLAUDE.local.md`.
+_Avoid_: local-only path (a local-only path must not be committed; a protected file must not be edited)
+
+**Pristine copy**:
+The copy of the protected files taken when a run starts, from which they are restored after a session changes them.
+_Avoid_: backup
+
+**Snapshot**:
+The copy of the skill a run executes from, so that nothing changes the code in the middle of the run.
+_Avoid_: bin, build
+
 **Published plan**:
 The copy of the spec and plan committed to `docs/plan/` with each delivery, so a reviewer can read what the project was built from. Not made in self-contained mode.
 _Avoid_: plan export, docs copy

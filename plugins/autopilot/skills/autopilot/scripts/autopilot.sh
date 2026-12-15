@@ -849,7 +849,8 @@ check_interrupted_integrity() {
 	local f
 	f="$(session_manifest_file)"
 	[[ -f $f ]] || return 0
-	[[ $(cat "$f") == "$(manifest_of "$REPO_ROOT")" ]] ||
+	# Snapshots are left out: this run already added its own and pruned old ones, and never runs another run's.
+	[[ $(grep -vF -e " $STATE_REL/bin/" -e "*$STATE_REL/bin/" "$f") == "$(manifest_of "$REPO_ROOT" | grep -vF -e " $STATE_REL/bin/" -e "*$STATE_REL/bin/")" ]] ||
 		die "$EXIT_USAGE" "protected files changed during a session that was interrupted. Git does not track them: compare with the pristine copy of that run ($(phase_rel "$STATE_DIR/pristine")), fix them, then delete $(phase_rel "$f") to continue"
 	rm -f "$f"
 }

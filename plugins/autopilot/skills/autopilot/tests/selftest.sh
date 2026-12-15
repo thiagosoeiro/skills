@@ -488,6 +488,35 @@ set -e
 check "files changed during an interrupted session: exits with code 1" test "$rc" -eq 1
 check "says the files changed during an interrupted session" grep -q "changed during a session that was interrupted" "$TMP/expose3.log"
 rm -f .autopilot/session-integrity.sha256
+# The manifest a killed session leaves behind, as integrity_begin writes it: STATE_PROTECTED plus this repository's local-only folder.
+interrupted_manifest() {
+	local p
+	for p in .autopilot/bin .autopilot/config .autopilot/input .autopilot/templates .autopilot/spec.md .autopilot/owner-log.md CLAUDE.local.md .local-notes; do
+		if [[ -e $p ]]; then find "$p" -type f -print0; fi
+	done | LC_ALL=C sort -z | while IFS= read -r -d '' file; do sha256sum "$file"; done >.autopilot/session-integrity.sha256
+}
+# The next run adds its own snapshot and prunes one older than 7 days: neither counts as a change.
+mkdir -p .autopilot/bin/old-run/scripts
+echo "old" >.autopilot/bin/old-run/scripts/autopilot.sh
+touch -t 202001010000 .autopilot/bin/old-run
+interrupted_manifest
+set +e
+ap run --local >"$TMP/resume1.log" 2>&1
+set -e
+check "interrupted session with no change: the run resumes" bash -c "! grep -q 'changed during a session that was interrupted' '$TMP/resume1.log'"
+check "interrupted session with no change: the manifest is cleared" test ! -f .autopilot/session-integrity.sha256
+check "the snapshot older than 7 days was pruned" test ! -d .autopilot/bin/old-run
+interrupted_manifest
+cp .autopilot/spec.md "$TMP/spec.md"
+echo "edited" >>.autopilot/spec.md
+set +e
+ap run --local >"$TMP/resume2.log" 2>&1
+rc=$?
+set -e
+check "spec edited during an interrupted session: exits with code 1" test "$rc" -eq 1
+check "spec edited during an interrupted session: says so" grep -q "changed during a session that was interrupted" "$TMP/resume2.log"
+cp "$TMP/spec.md" .autopilot/spec.md
+rm -f .autopilot/session-integrity.sha256
 
 step "check-commits rejects bad commits"
 git commit -q --allow-empty -m "loose message"
