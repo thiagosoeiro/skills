@@ -25,6 +25,8 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install bash coreutils jq
       - name: json manifests parse
-        run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/skills/*/schemas/*.json >/dev/null
+        run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json plugins/*/skills/*/schemas/*.json >/dev/null
       - name: autopilot selftest
         run: bash plugins/autopilot/skills/autopilot/tests/selftest.sh
+      - name: skill-updates selftest
+        run: bash plugins/skill-updates/skills/skill-updates/tests/selftest.sh

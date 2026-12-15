@@ -2,6 +2,12 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.1.0 — unreleased
+
+- First version. A SessionStart hook reports which skills in `~/.claude/skills` and which user-scope plugins have a newer version upstream, each with the command that applies it, plus pinned versions, skills with no update source and checks that failed. It never updates anything. `/skill-updates` runs the check on demand and can propose config entries for unchecked skills, written only after the user approves them.
+- Update sources: the user's config (`~/.claude/skill-updates.json`), a declarative catalog of known tools shipped with the plugin (`known-tools.json`: Composio CLI, graphify, Browser Use), the `npx skills` lock (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI, respecting pins and range constraints), and a git clone. Plugins are compared with their marketplace, read from Claude Code's own clone after a non-interactive `git fetch`, so private and non-GitHub marketplaces work; unversioned plugins are compared by commit.
+- Checks again when the day changes, when something installed changes, or an hour after a check that could not reach a source; otherwise the last report is shown at once. A 40-second budget, a lock between sessions (taken over when stale), one line when offline, GitHub's rate limit named, corrupt or old-format files reported without stopping the rest.
+
 ## autopilot 0.2.0 — unreleased
 
 - macOS is no longer checked by CI: the macOS runner queue took 5 to 75 minutes for a 2.5-minute selftest. macOS stays supported and its code paths stay in place (see `docs/adr/0001-macos-out-of-ci.md`).

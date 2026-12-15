@@ -12,6 +12,14 @@
       "version": "0.2.0",
       "category": "development",
       "tags": ["autonomous", "loop", "spec-to-pr", "code-review", "tdd"]
+    },
+    {
+      "name": "skill-updates",
+      "source": "./plugins/skill-updates",
+      "description": "Tells you, once a day at session start, which of your installed skills and plugins have a newer version upstream, with the command that applies each one. Reports only; never updates.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "tags": ["skills", "plugins", "updates", "maintenance"]
     }
   ]
 }
