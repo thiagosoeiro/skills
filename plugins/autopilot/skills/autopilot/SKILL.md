@@ -25,7 +25,7 @@ The script is `${CLAUDE_SKILL_DIR}/scripts/autopilot.sh`. Run it with `bash`, fr
 ## 2. Start from a brief
 
 1. **The brief.** If the first argument is the path of an existing file, pass that path as is (quoted). Otherwise the text is the brief: write it verbatim with the Write tool to `.autopilot/input/brief.md` in the target directory, and pass that path. Never summarize or rewrite a brief: the planner reads the original.
-2. **The flags** the user gave go through unchanged: `--self-contained`, `--no-self-contained`, `--local`, `--budget USD`, `--plan-only`, `--exclude PATTERN`, `--block-term TERM`, `--model M`, `--effort E`, `--no-merge`, `--skip-p1`.
+2. **The flags** the user gave go through unchanged: `--self-contained`, `--no-self-contained`, `--local`, `--budget USD`, `--no-attribution`, `--plan-only`, `--exclude PATTERN`, `--block-term TERM`, `--model M`, `--effort E`, `--no-merge`, `--skip-p1`.
 3. **Run:**
    ```bash
    bash "${CLAUDE_SKILL_DIR}/scripts/autopilot.sh" start "<brief path>" <flags>

@@ -15,6 +15,7 @@
 #   FAKE_TOOLNAME_MSG_TASKS       the first session says "autopilot" in a commit message
 #   FAKE_QUOTE_FILE_TASKS      the first session commits a file quoting the local-only path named in CLAUDE.local.md
 #   FAKE_NOCOMMIT_TASKS       sessions make no commit; only the fix session explains why
+#   FAKE_ATTRIBUTION_TASKS    the first session ignores the attribution setting and adds Claude Code's default
 #   FAKE_REVIEW_BLOCK_PHASES  the first code review of these phases (e.g. "02") returns a blocking finding;
 #                             every other review approves with one nit
 #   FAKE_STATE_DIR            where the fake keeps what it already did (outside the repository)
@@ -36,7 +37,14 @@ state="${FAKE_STATE_DIR:?}"
 mkdir -p "$state"
 echo "$mode $task" >>"$state/calls.log"
 printf '%s\n' "$@" >"$state/args-$mode.txt"
-trailer="Co-Authored-By: Claude <noreply@anthropic.com>"
+# Like Claude Code: the attribution setting passed with --settings, else its own default.
+default_trailer="Co-Authored-By: Claude Fake <noreply@anthropic.com>"
+trailer="$default_trailer"
+prev=""
+for a in "$@"; do
+	[[ $prev != --settings ]] || trailer="$(jq -r '.attribution.commit // empty' <<<"$a")"
+	prev="$a"
+done
 
 contains() { [[ " $1 " == *" $2 "* ]]; }
 
@@ -113,7 +121,7 @@ plan)
 	touch "$state/planned"
 	write_plan "$valid"
 	settings="${FAKE_PLAN_SETTINGS:-}"
-	[[ -n $settings ]] || settings='{"self_contained": null, "delivery": null, "budget_usd": null, "blocked_terms": [], "local_only_paths": []}'
+	[[ -n $settings ]] || settings='{"self_contained": null, "delivery": null, "budget_usd": null, "attribution": null, "blocked_terms": [], "local_only_paths": []}'
 	respond "$(jq -cn --argjson s "$settings" '{status: "done", summary: "one phase", phases: ["Setup"], settings: $s}')"
 	;;
 task)
@@ -132,6 +140,7 @@ task)
 		exit 0
 	fi
 	msg="feat(test): add deliverable $task"
+	if [[ $first -eq 1 ]] && contains "${FAKE_ATTRIBUTION_TASKS:-}" "$task"; then trailer="$default_trailer"; fi
 	if [[ $first -eq 1 ]] && contains "${FAKE_TOOLNAME_MSG_TASKS:-}" "$task"; then msg="$msg for the autopilot"; fi
 	mkdir -p deliverables
 	echo "deliverable $task" >"deliverables/$task.txt"
