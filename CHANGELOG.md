@@ -4,7 +4,7 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 
 ## skill-updates 0.1.0 — unreleased
 
-- First version. A SessionStart hook checks, at most once a day, every skill in `~/.claude/skills` and every user-scope plugin against its update source: `npx skills` (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI), a plugin marketplace without auto-update (against the version it publishes), or commands in `~/.claude/skill-updates.json`. The report lists updates with the command to apply each, pinned versions, skills with no update source, and checks that failed. It never updates anything. `/skill-updates` runs the check on demand.
+- First version. A SessionStart hook checks, at most once a day, every skill in `~/.claude/skills` and every user-scope plugin against its update source: `npx skills` (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI), a plugin marketplace without auto-update (against the version on its default branch, read from Claude Code's own git clone after a `git fetch`, so private marketplaces work with the user's git credentials), or commands in `~/.claude/skill-updates.json`. The report lists updates with the command to apply each, pinned versions, skills with no update source, and checks that failed. It never updates anything. `/skill-updates` runs the check on demand.
 
 ## autopilot 0.2.0 — unreleased
 
