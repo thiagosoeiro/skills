@@ -2,6 +2,11 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.2.0 — unreleased
+
+- The hook also gives the report to Claude as session context, with a note to mention it briefly in the first reply and never run its commands unasked. Interfaces that drop a hook's on-screen message, such as Orca's chat, now show the report through Claude. Nothing is sent when there is nothing to report.
+- Versions read from registries, release tags, marketplaces and config commands are accepted only as plain version strings (letters, digits, `. + - _`, up to 40 characters); anything else is a check failure and its text is dropped, so a crafted version cannot carry instructions to Claude. Control characters are removed from the whole report. A version a command prints followed by punctuation (`0.6.4,`) is now read without it.
+
 ## skill-updates 0.1.0 — unreleased
 
 - First version. A SessionStart hook reports which skills in `~/.claude/skills` and which user-scope plugins have a newer version upstream, each with the command that applies it, plus pinned versions, skills with no update source and checks that failed. It never updates anything. `/skill-updates` runs the check on demand and can propose config entries for unchecked skills, written only after the user approves them.
