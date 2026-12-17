@@ -102,6 +102,10 @@ _Avoid_: lock (the `npx skills` lock records where a skill came from, not a fixe
 The list of known tools shipped inside the plugin, telling where each one's installed and latest versions are read and how its skill is refreshed. Declarative: it names files, commands and registries, and runs no shell.
 _Avoid_: registry (that word is for PyPI, npm and GitHub releases), database
 
+**Stalled auto-update**:
+A marketplace set to auto-update whose last successful update is older than the threshold, though Claude Code has been started since. Its plugins go stale without a word, so the **Report** lists it as a check failure.
+_Avoid_: stale marketplace (staleness is a plugin's state; here the update mechanism itself has stopped)
+
 **Report**:
 What the check finds: updates available, each **Pin** with a newer release, skills with no **Update source**, and check failures. Shown to the user at session start and also given to the agent as context, so it reaches the user even where the interface hides the first. Empty when there is nothing to say.
 _Avoid_: notification, alert

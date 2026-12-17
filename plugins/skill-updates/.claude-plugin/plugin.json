@@ -1,6 +1,6 @@
 {
   "name": "skill-updates",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Tells you, once a day at session start, which of your installed skills and plugins have a newer version upstream, with the command that applies each one. Reports only; never updates.",
   "author": { "name": "thiagosoeiro", "url": "https://github.com/thiagosoeiro" },
   "homepage": "https://github.com/thiagosoeiro/skills/tree/main/plugins/skill-updates/skills/skill-updates",

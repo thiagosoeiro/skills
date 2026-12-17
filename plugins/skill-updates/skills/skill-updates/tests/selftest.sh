@@ -236,16 +236,21 @@ jq -n --arg base "$base" '{version: 2, plugins: {
   "projectonly@third":[{scope: "project", version: "0.0.1"}],
   "official@claude-plugins-official": [{scope: "user", version: "0.0.1"}],
   "auto@automkt":     [{scope: "user", version: "0.0.1"}],
+  "away@awaymkt":     [{scope: "user", version: "0.0.1"}],
+  "nodate@nodatemkt": [{scope: "user", version: "0.0.1"}],
   "lost@broken":      [{scope: "user", version: "1.0.0"}],
   "local@dirmkt":     [{scope: "user", version: "1.0.0"}],
   "orphan@ghost":     [{scope: "user", version: "1.0.0"}]
 }}' >"$C/plugins/installed_plugins.json"
-jq -n --arg m "$M" '{
+# lastUpdated as Claude Code writes it, with milliseconds; the last check ran 10 days ago (state below).
+jq -n --arg m "$M" 'def ago($d): now - $d * 86400 | todate | sub("Z$"; ".123Z"); {
   third: {source: {source: "github", repo: "t/market"}, installLocation: "\($m)/third"},
   urlmkt: {source: {source: "git", url: "https://example.com/u/market.git"}, installLocation: "\($m)/urlmkt"},
   refmkt: {source: {source: "github", repo: "r/market", ref: "stable"}, installLocation: "\($m)/refmkt"},
-  "claude-plugins-official": {source: {source: "github", repo: "anthropics/claude-plugins-official"}, installLocation: "\($m)/official"},
-  automkt: {source: {source: "github", repo: "a/market"}, installLocation: "\($m)/automkt"},
+  "claude-plugins-official": {source: {source: "github", repo: "anthropics/claude-plugins-official"}, installLocation: "\($m)/official", lastUpdated: ago(30)},
+  automkt: {source: {source: "github", repo: "a/market"}, installLocation: "\($m)/automkt", lastUpdated: ago(0)},
+  awaymkt: {source: {source: "github", repo: "w/market"}, installLocation: "\($m)/awaymkt", autoUpdate: true, lastUpdated: ago(9)},
+  nodatemkt: {source: {source: "github", repo: "n/market"}, installLocation: "\($m)/nodatemkt", autoUpdate: true},
   broken: {source: {source: "github", repo: "b/market"}, installLocation: "\($m)/broken"},
   dirmkt: {source: {source: "directory", path: "/somewhere"}, installLocation: "\($m)/dirmkt"}
 }' >"$C/plugins/known_marketplaces.json"
@@ -253,6 +258,10 @@ cat >"$C/settings.json" <<'EOF'
 {"enabledPlugins": {"off@third": false, "old@third": true},
  "extraKnownMarketplaces": {"automkt": {"source": {"source": "github", "repo": "a/market"}, "autoUpdate": true}}}
 EOF
+
+mkdir -p "$XDG_CACHE_HOME/skill-updates"
+printf -v now '%(%s)T' -1
+echo "2000-01-01 $((now - 10 * 86400)) ok" >"$XDG_CACHE_HOME/skill-updates/state"
 
 # ======================================================================================================
 echo "== the report"
@@ -295,6 +304,11 @@ check "plugin: a disabled plugin is skipped" lacks "off@third"
 check "plugin: project-scope installs are skipped" lacks "projectonly"
 check "plugin: the official marketplace auto-updates by default" lacks "official@"
 check "plugin: autoUpdate true in settings is skipped" lacks "auto@automkt"
+check "auto-update: updated long ago and not since the last check is a check failure, with the command" \
+	has "claude-plugins-official: auto-update is on, but it last updated 30 days ago; run claude plugin marketplace update claude-plugins-official to see why"
+check "auto-update: a recent update says nothing" lacks "automkt"
+check "auto-update: an old update after the last check says nothing (the first session back)" lacks "awaymkt"
+check "auto-update: no lastUpdated is a check failure" has "nodatemkt: auto-update is on, but known_marketplaces.json records no lastUpdated"
 check "plugin: a marketplace that cannot be fetched is a check failure" has "lost@broken: could not fetch its marketplace broken"
 check "plugin: a marketplace with no git clone is not checked" has "local@dirmkt: its marketplace has no git clone here"
 check "plugin: a marketplace no longer registered is not checked, with the fix" has "orphan@ghost: its marketplace ghost is no longer registered"
