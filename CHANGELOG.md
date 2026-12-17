@@ -2,6 +2,11 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.3.1 — unreleased
+
+- A catalog entry that cannot read a version now says why: its command is not on the PATH the check runs with, or it ran and printed no version, in which case the catalog may be outdated and the message points to a plugin update or to `current` and `latest` in `~/.claude/skill-updates.json`. Both cases used to read "could not read its installed version".
+- A catalog entry's `current` is always the tool's own version command; reading the version from a file in the skill is gone. An installer that left an old file behind would have shown a false update forever with no error. No shipped entry used a file.
+
 ## skill-updates 0.3.0 — unreleased
 
 - A marketplace that auto-updates but whose last successful update is over 7 days old, and older than the previous check, is reported under **Check failures** with `claude plugin marketplace update <marketplace>` to see why. Claude Code's background update fails silently when git needs a prompt, so its plugins went stale with nothing reported. A marketplace with no `lastUpdated` is a check failure too.

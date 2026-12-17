@@ -138,12 +138,14 @@ The commands in this file run on every check, so treat the file as code. `/skill
 }
 ```
 
-- `current` is either a file in the skill folder that holds the version, or a command given as a list of arguments, which runs without a shell.
+- `current` is the tool's own version command, given as a list of arguments, which runs without a shell. It is never a file in the skill: an installer can stop writing that file and leave the old one behind, and the check would then show a false update forever.
 - `latest` names one registry: `pypi`, `npm`, or `github-release`, optionally with a `tag-prefix`. Drafts and pre-releases are skipped.
 - `update` and `refresh` are only shown, never run.
 - A tool already found through uv or pip needs only `refresh`, the step that rewrites its skill (`graphify install`, `browser-use skill install`).
 
-The catalog updates with the plugin. To add a tool, open a pull request with its entry. The selftest checks the catalog's shape.
+The catalog updates with the plugin. To add a tool, open a pull request with its entry. The selftest checks the catalog's shape, not the real tools.
+
+When a tool changes how it reports its version, its entry stops working on every machine until a plugin version with the entry fixed is installed. The failure says which case it is: the command is not on the PATH the check runs with, or it ran and printed no version, which means the catalog may be outdated. Until the fix ships, set `current` and `latest` for that skill in `~/.claude/skill-updates.json`, which is read before the catalog.
 
 ## Keep new skills checkable
 

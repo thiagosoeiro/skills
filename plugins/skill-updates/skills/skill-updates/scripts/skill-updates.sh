@@ -154,16 +154,16 @@ _cmp_ids() { # a b release|pre -> _r: 1, 0 or -1, comparing dot-separated identi
 
 # --- loading ------------------------------------------------------------------------------------------
 load_files() {
-	local rows s k v f1 f2 f3 f4 f5 f6 f7
+	local rows s k v f2 f3 f4 f5 f6 f7
 	if [[ -f $CATALOG ]]; then
 		if rows=$(jqr -r '.tools[] as $t | ($t.skills // [])[] as $s | ($t.latest // {}) as $l |
-			[$s, ($t.current.file // ""), (($t.current.command // []) | join("\u001e")),
+			[$s, (($t.current.command // []) | join("\u001e")),
 			 (if $l.pypi then "pypi" elif $l.npm then "npm" elif $l["github-release"] then "github-release" else "" end),
 			 ($l.pypi // $l.npm // $l["github-release"] // ""), ($l["tag-prefix"] // ""),
 			 ($t.update // ""), ($t.refresh // "")] | map(tostring) | join("\u001f")' "$CATALOG" 2>/dev/null); then
-			while IFS=$'\x1f' read -r s f1 f2 f3 f4 f5 f6 f7; do
+			while IFS=$'\x1f' read -r s f2 f3 f4 f5 f6 f7; do
 				[[ -n $s ]] || continue
-				cat[$s:file]=$f1 cat[$s:cmd]=$f2 cat[$s:kind]=$f3 cat[$s:src]=$f4 cat[$s:prefix]=$f5
+				cat[$s:cmd]=$f2 cat[$s:kind]=$f3 cat[$s:src]=$f4 cat[$s:prefix]=$f5
 				cat[$s:update]=$f6 cat[$s:refresh]=$f7
 			done <<<"$rows"
 		else
@@ -253,21 +253,19 @@ check_user_commands() { # the user's config: shell commands that print the curre
 	fi
 }
 
-check_catalog() { # a known tool: installed version from a file in the skill or a command, latest from a registry
-	local name=$1 dir=$2 have="" what=""
+check_catalog() { # a known tool: installed version from its own command, latest from a registry
+	local name=$1 have=""
 	[[ -n ${cat[$name:kind]:-} ]] || return 1
-	if [[ -n ${cat[$name:file]} ]]; then
-		what="${cat[$name:file]} in the skill"
-		[[ -f $dir/${cat[$name:file]} ]] && have=$(tr -d '\r' <"$dir/${cat[$name:file]}" | version_in)
-	elif [[ -n ${cat[$name:cmd]} ]]; then
-		local -a argv
-		IFS=$'\x1e' read -ra argv <<<"${cat[$name:cmd]}"
-		what="\`${argv[*]}\`"
-		command -v "${argv[0]}" >/dev/null 2>&1 &&
-			have=$(with_timeout "$TIMEOUT" "${argv[@]}" 2>/dev/null | tr -d '\r' | version_in)
+	local -a argv
+	IFS=$'\x1e' read -ra argv <<<"${cat[$name:cmd]}"
+	# Two messages, so the user can tell a missing CLI from catalog drift (the tool changed its output).
+	if ! command -v "${argv[0]:-}" >/dev/null 2>&1; then
+		failures+=("$name: \`${argv[0]:-}\` is not on the PATH the check runs with, so its installed version could not be read")
+		return 0
 	fi
+	have=$(with_timeout "$TIMEOUT" "${argv[@]}" 2>/dev/null | tr -d '\r' | version_in)
 	if [[ -z $have ]]; then
-		failures+=("$name: could not read its installed version from ${what:-the catalog entry}")
+		failures+=("$name: \`${argv[*]}\` printed no version; the catalog may be outdated for this tool: update the plugin, or set current and latest for $name in $CONFIG")
 	elif ! latest_from "${cat[$name:kind]}" "${cat[$name:src]}" "${cat[$name:prefix]}"; then
 		netfail+=("$name: could not read the latest version from ${cat[$name:kind]} ${cat[$name:src]}")
 	elif bad_version "$name" "$have" "$REPLY"; then
@@ -380,7 +378,7 @@ check_skills() {
 			continue
 		fi
 		[[ -d $entry && -f $entry/SKILL.md ]] || continue
-		check_user_commands "$name" || check_catalog "$name" "$entry" || check_lock "$name" ||
+		check_user_commands "$name" || check_catalog "$name" || check_lock "$name" ||
 			check_python "$name" || check_git "$name" "$entry" ||
 			nosource+=("$name: no update source (add it to $CONFIG, or reinstall it with an installer that records where it came from)")
 	done

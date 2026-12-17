@@ -17,7 +17,7 @@
       "name": "skill-updates",
       "source": "./plugins/skill-updates",
       "description": "Tells you, once a day at session start, which of your installed skills and plugins have a newer version upstream, with the command that applies each one. Reports only; never updates.",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "category": "productivity",
       "tags": ["skills", "plugins", "updates", "maintenance"]
     }

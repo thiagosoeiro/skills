@@ -1,5 +1,5 @@
 {
-  "$comment": "Tools that install their own skill. Declarative only: `current` names a file in the skill or a command as an argument list (run without a shell); `latest` names a registry; `update` and `refresh` are only shown to the user, never run. Add a tool with a pull request; see README.md, section Catalog.",
+  "$comment": "Tools that install their own skill. Declarative only: `current` is the tool's own version command as an argument list (run without a shell); `latest` names a registry; `update` and `refresh` are only shown to the user, never run. Add a tool with a pull request; see README.md, section Catalog.",
   "tools": [
     {
       "skills": ["composio-cli"],
