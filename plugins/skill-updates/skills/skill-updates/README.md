@@ -130,7 +130,7 @@ The commands in this file run on every check, so treat the file as code. `/skill
 ```json
 {
   "skills": ["composio-cli"],
-  "current": { "file": ".composio-release-tag" },
+  "current": { "command": ["composio", "--version"] },
   "latest": { "github-release": "ComposioHQ/composio", "tag-prefix": "@composio/cli@" },
   "update": "composio upgrade"
 }
