@@ -2,6 +2,10 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.2.1 — unreleased
+
+- The Composio CLI's installed version is read from `composio --version`. Since 0.6.7 its installer no longer writes `.composio-release-tag` in the skill, so every check reported "could not read its installed version".
+
 ## skill-updates 0.2.0 — unreleased
 
 - The hook also gives the report to Claude as session context, with a note to mention it briefly in the first reply and never run its commands unasked. Interfaces that drop a hook's on-screen message, such as Orca's chat, now show the report through Claude. Nothing is sent when there is nothing to report.

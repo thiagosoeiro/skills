@@ -3,8 +3,8 @@
   "tools": [
     {
       "skills": ["composio-cli"],
-      "about": "Composio CLI; its installer writes the skill and records the release in .composio-release-tag",
-      "current": { "file": ".composio-release-tag" },
+      "about": "Composio CLI; its installer writes the skill. Since 0.6.7 the skill no longer records the CLI release, so ask the CLI",
+      "current": { "command": ["composio", "--version"] },
       "latest": { "github-release": "ComposioHQ/composio", "tag-prefix": "@composio/cli@" },
       "update": "composio upgrade"
     },
