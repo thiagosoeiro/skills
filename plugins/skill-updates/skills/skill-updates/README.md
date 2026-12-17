@@ -63,6 +63,8 @@ Plugins are compared with the version their marketplace publishes, unless the ma
 | no version in the entry | the `version` in the plugin's own `plugin.json`, in the marketplace or in another GitHub repository |
 | no version at all | commits that touched the plugin's folder since the installed commit (Claude Code versions such plugins by commit) |
 
+A marketplace that auto-updates is trusted to keep its plugins current, but its updates can fail without a word: when git needs to prompt, Claude Code keeps the last checkout. So the check reads when Claude Code last updated it (`lastUpdated` in `~/.claude/plugins/known_marketplaces.json`, which moves on every successful update, even one that found nothing new). Over 7 days old, and older than the previous check, so Claude Code ran since and did not update it, it is a stalled auto-update and shows under **Check failures** with the command that shows why. The first session after days away does not count: its own auto-update may still be running.
+
 The marketplace is read from the git clone Claude Code keeps of it in `~/.claude/plugins/marketplaces/`, after a `git fetch` of its default branch (or of the `ref` it was added with). The fetch uses the same git credentials Claude Code installs with, so private and non-GitHub marketplaces work. It never prompts: a credential that would need a prompt becomes a check failure. The fetch only moves `FETCH_HEAD`; the checkout Claude Code loads plugins from stays as it is.
 
 The report has four sections:
@@ -76,7 +78,7 @@ Skipped on purpose:
 - skills inside a project, which that project versions;
 - `~/.agents/skills`, which belongs to other agents;
 - disabled plugins and project-scope installs;
-- plugins from Anthropic's official marketplace, and from any marketplace with auto-update on.
+- the versions of plugins from Anthropic's official marketplace, and from any marketplace with auto-update on; only that their auto-update still runs is checked.
 
 ## When it checks
 

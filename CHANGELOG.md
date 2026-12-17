@@ -2,6 +2,10 @@
 
 All notable changes to this repository are recorded here. Versions follow [Semantic Versioning](https://semver.org); each skill is versioned on its own.
 
+## skill-updates 0.3.0 — unreleased
+
+- A marketplace that auto-updates but whose last successful update is over 7 days old, and older than the previous check, is reported under **Check failures** with `claude plugin marketplace update <marketplace>` to see why. Claude Code's background update fails silently when git needs a prompt, so its plugins went stale with nothing reported. A marketplace with no `lastUpdated` is a check failure too.
+
 ## skill-updates 0.2.1 — unreleased
 
 - The Composio CLI's installed version is read from `composio --version`. Since 0.6.7 its installer no longer writes `.composio-release-tag` in the skill, so every check reported "could not read its installed version".
