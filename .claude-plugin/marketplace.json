@@ -9,7 +9,7 @@
       "name": "autopilot",
       "source": "./plugins/autopilot",
       "description": "Give it a brief, get back reviewed, tested, merged pull requests: a deterministic loop of zero-context Claude Code sessions where every claim is verified by code.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "category": "development",
       "tags": ["autonomous", "loop", "spec-to-pr", "code-review", "tdd"]
     },

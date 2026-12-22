@@ -4,10 +4,11 @@
 **Read-only**, non-interactive session: do not change any file. Your job is to write the title and body of the pull request for branch `{{BRANCH}}` against `{{BASE_BRANCH}}`.
 
 ## Sources
+Read, Grep and Glob are enough for this job; shell commands may be denied.
 - `{{PHASE_FILE}}` (internal context, never cite it): the goal, what was delivered and what is out of scope.
 - The commits:
 {{PHASE_COMMITS}}
-- `git diff --stat {{BASE_BRANCH}}...HEAD` and `git show <hash>` for details.
+- The diff: `{{DIFF}}`, with the list of changed files at the top. Read it with the Read tool, in ranges when it is long.
 - The structured notes in `{{NOTES}}` (JSONL): decisions, assumptions and tests.
 - New or changed ADRs in `docs/adr/`.
 - The result of the final checks:

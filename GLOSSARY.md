@@ -48,6 +48,22 @@ _Avoid_: retry (a retry repeats; a fix session gets the failures)
 A read-only session that reviews a whole phase's diff before its pull request. Its blocking findings send the work back to a fix session.
 _Avoid_: audit, QA
 
+**Final review**:
+A read-only session that reviews the whole repository, not one diff, before the last delivery. It sees what a **Code review** cannot, such as a rule written in one phase and written again in another.
+_Avoid_: acceptance, sign-off
+
+**Nit**:
+A review finding that does not block the delivery. The report of a finished run lists every one for the owner.
+_Avoid_: warning, suggestion
+
+**Design rules**:
+The structural rules the planner, the tasks and both reviews share: one home per business rule, use cases apart from the entry point, each validation in its place.
+_Avoid_: best practices, architecture guidelines
+
+**Assessment**:
+A brief whose result will be judged as a sample of the owner's engineering, such as a take-home. The run stops after planning so the owner approves the decisions they will defend.
+_Avoid_: test, challenge
+
 **Blocked term**:
 A string that nothing tracked, no commit message and no pull request may contain.
 _Avoid_: secret (secrets are a different problem)

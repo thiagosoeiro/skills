@@ -54,9 +54,9 @@ A session that says "done" and fails any of these gets a fix session with the ex
 
 **2. Zero-context sessions.** Each task runs in a new `claude -p` process that starts empty and exits when the task ends. Nothing carries over in a growing context window, so there is no context rot and no drift from repeated summaries. Continuity lives where engineers keep it: in git, in the plan, and in short structured notes from earlier sessions.
 
-**3. A plan before any code.** One planning session turns the brief into `spec.md`, with requirements numbered `R1…`, and a phased plan. Each task has a deliverable and acceptance criteria you can check. The planner first writes down the *minimum complete submission* and runs every part through a KISS/YAGNI filter. Whatever it cuts goes to a "deferred" list in the README with its reason, so scope is never added or dropped without a record. Phase 1 always sets up the conventions (`CLAUDE.md`, linter, formatter) and a single check command, so the gates work from the first task.
+**3. A plan before any code.** One planning session turns the brief into `spec.md`, with requirements numbered `R1…`, and a phased plan. Each task has a deliverable and acceptance criteria you can check. The planner first writes down the *minimum complete submission* and runs every part through a KISS/YAGNI filter. The filter cuts features, not structure: the plan also follows a short set of [design rules](prompts/design-rules.md), such as one home per business rule and use cases kept apart from HTTP. Whatever it cuts goes to a "deferred" list in the README with its reason, so scope is never added or dropped without a record. Phase 1 always sets up the conventions (`CLAUDE.md`, linter, formatter) and a single check command, so the gates work from the first task. When the brief is an **assessment** (a take-home, a coding challenge), the run stops here: `REPORT.md` shows each decision with the options it rejected, and nothing is built until you resume, because you are the one who will have to defend them.
 
-**4. A code review before every pull request.** Once a phase is green, a **read-only** session reviews the whole diff against the spec, the plan's acceptance criteria and your `CLAUDE.md`. It looks for correctness, data integrity, missing tests and security issues, and reports each finding with a concrete failure scenario. A *blocking* finding sends the work back to a fix session, then the gates and the review run again. Nits never block, and "no findings" is a valid answer.
+**4. A code review before every pull request.** Once a phase is green, a **read-only** session reviews the whole diff against the spec, the plan's acceptance criteria and your `CLAUDE.md`. It looks for correctness, data integrity, design, missing tests and security issues, and reports each finding with a concrete failure scenario. The script hands it the diff as a file and discards the verdict of a review that never read it. A *blocking* finding sends the work back to a fix session, then the gates and the review run again. Before the last delivery, a **final review** reads the whole repository, because a rule written in phase 1 and written again in phase 3 shows in neither diff alone. Nits never block, but the final report lists them all, and "no findings" is a valid answer.
 
 **5. Sessions cannot change their own rules.** The planner cannot commit. Task sessions cannot push, merge, rebase, switch branches, `git add -f` or call `gh`. If a session edits the loop's config, the brief, `CLAUDE.local.md` or a local-only file, a hash check catches it and the file is restored. Plan state (`status:`, `pr:`) belongs to the script alone.
 
@@ -115,6 +115,7 @@ brief ──► planning session ──► spec.md + plan/ ──► validate (b
           │   for each task:   fresh session → commits + checkbox → verify (by code) → task gates
           │                    └─ any failure → fix session with the exact failure list (3 attempts)
           │   phase gates ─► read-only code review ─► blocking findings → fix → gates → review again
+          │   last phase only: final review of the whole repository, with the same fix loop
           │   commit a copy of spec.md + plan/ to docs/plan/ (unless self-contained)
           │   push ─► PR ─► wait for CI (red → fix session) ─► merge (or a local merge without a remote)
           └──────────────────────────────────────────────────────────────────────────────► next phase
@@ -130,7 +131,7 @@ Everything the loop keeps lives in `.autopilot/`, which git never sees:
 | `plan/phase-NN-*.md` | one file per phase: tasks, acceptance criteria, gates |
 | `phases/NN/` | prompts, session logs (JSONL), gate logs, review reports, notes |
 | `console.log`, `autopilot.log` | what the background run printed; the loop's own log |
-| `REPORT.md` | why the last run stopped, and how to resume |
+| `REPORT.md` | why the last run stopped and how to resume; for a plan, its decisions; for a finished run, the open nits |
 | `config` | the settings of this run |
 
 The plan is also backed up outside the repository after every task (`~/.autopilot-backups/<repo>`).
@@ -180,7 +181,7 @@ The planner turns those last lines into settings: self-contained on, `notes/` lo
 | `--budget USD` | 25 | total spend cap for the run (`0` = no cap) |
 | `--self-contained` / `--no-self-contained` | off | the delivered repository references only what it contains (the spec and plan are not published to `docs/plan/`) |
 | `--local` | local only if there is no remote | merge each phase locally instead of push → PR → CI → merge |
-| `--plan-only` | | stop after planning so you can read and edit the plan |
+| `--plan-only` / `--no-plan-only` | stops only for an assessment | stop after planning so you can read and edit the plan |
 | `--exclude PATTERN` | | one more local-only path (gitignore syntax), repeatable |
 | `--block-term TERM` | | a term nothing tracked may contain, repeatable |
 | `--no-attribution` | off | no AI co-author trailer on any commit and no footer on pull requests; also a flag of `--resume` |
@@ -209,7 +210,7 @@ Local-only paths go in `.git/info/exclude`, not `.gitignore`: they belong to you
 
 | Code | Meaning | What to do |
 |---|---|---|
-| 0 | all requested phases done | read `main` |
+| 0 | all requested phases done, or the plan waits for your approval | `REPORT.md` says which; read `main`, or `--resume` |
 | 1 | a precondition failed (dirty tree, missing tool…) | the message names it |
 | 2 | a session declared a blocker only you can solve | `REPORT.md`, fix, `--resume` |
 | 3 | attempts exhausted on a task, gate or review | `REPORT.md`, fix by hand or edit the plan, `--resume` |

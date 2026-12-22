@@ -33,7 +33,8 @@ Commits of the phase so far:
 - {{BLOCKED_RULE}}
 - Local-only paths are never read, edited or committed: {{LOCAL_ONLY_PATHS}} (except the plan and spec under `.autopilot/`).
 - No `git push`, PR, merge, `gh`, switching branches, `rebase`, `reset --hard`, `git add -f`.
-- Never edit `.autopilot/` (except the plan's checkboxes), `CLAUDE.local.md`, the front matter `status:`/`pr:`, or `docs/plan/` (the loop publishes it).
+- When a finding says the code contradicts an assumption of the roadmap, fix the code. Only if the assumption itself is wrong, correct that assumption in `{{ROADMAP}}` with the reason, and every document that repeats it. A requirement of the spec is never changed.
+- Never edit `.autopilot/` (except the plan's checkboxes and an assumption corrected as above), `CLAUDE.local.md`, the front matter `status:`/`pr:`, or `docs/plan/` (the loop publishes it).
 - No paid services or real credentials; do not change the git identity.
 
 ## Environment

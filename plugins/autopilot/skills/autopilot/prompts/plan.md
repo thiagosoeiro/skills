@@ -35,8 +35,12 @@ Before planning any part, apply this filter and take the first option that fully
 5. Does it fit in one clear line?
 6. Otherwise, the minimum clean, complete code that meets the requirement.
 
+The filter cuts features and speculative flexibility. It does not cut the structure the design rules below ask for.
+
 ## 4. Engineering defaults (unless the brief says otherwise)
-- **Key decisions** (stack, number and data types, API shape, persistence, runtime): list the realistic options and pick the one that best serves the brief's stated priorities (for example "prioritize correctness") and evaluation criteria, then the simplest of those. Cite only constraints that really exist in the brief, the spec or these rules; never invent one to justify a choice. "Standard library first" breaks ties between options of equal merit; it does not rule out a mature dependency that serves a stated priority better. Record the options weighed in the roadmap's decisions (and in an ADR when the decision qualifies).
+- **Key decisions** (stack, number and data types, API shape, persistence, runtime): list the realistic options and pick the one that best serves the brief's stated priorities (for example "prioritize correctness") and evaluation criteria, then the simplest of those. Cite only constraints that really exist in the brief, the spec or these rules; never invent one to justify a choice. "Standard library first" breaks ties between options of equal merit; it does not rule out a mature dependency that serves a stated priority better. Record the options weighed in the roadmap's decisions (and in an ADR when the decision qualifies). Describe each rejected option in its strongest form, as someone who prefers it would: a weak version of it proves nothing.
+- **Design rules** (the plan's structure and every task follow them; the reviews enforce them):
+{{DESIGN_RULES}}
 - Stack: what the brief requires or prefers; otherwise the most conventional choice for the problem. Standard library first; only mature, widely adopted dependencies.
 - Code, tests, comments, commits and documentation in **English** unless the brief names another language.
 - TDD; table-driven or parameterized unit tests for every business rule; integration tests for persistence, transactions and external I/O; **≥ 90% coverage** of the core logic where the toolchain measures it (a test is never written only for the number).
@@ -59,7 +63,7 @@ Phases deliver in order; each phase is one branch into `{{BASE_BRANCH}}`, delive
 1. **Goal** — two or three lines.
 2. **Minimum complete submission** — the checklist, each item pointing to the requirement ids (`R1`...).
 3. **Scope** — in scope; optional items taken; deferred items with one line of reasoning each.
-4. **Decisions** (`D1`...) — stack, architecture, key libraries, delivery shape; one line of why each.
+4. **Decisions** (`D1`...) — stack, architecture, key libraries, delivery shape. Each one names the options rejected and why. The owner may read this section alone to approve the plan, so it must stand on its own.
 5. **Assumptions** (`A1`...) — every ambiguity you resolved, where it applies and how it could be validated later.
 6. **Conventions** — layout, naming, error handling, the check entry point, how to run.
 7. **Phases** — a table: phase, title, goal, depends on.
@@ -122,6 +126,7 @@ Fill `settings` with what the brief states explicitly; use `null` (or an empty l
 - `self_contained`: the brief asks to keep the build tooling (automation, AI agent, this loop) out of the delivered repository → `true`; asks to show it or to share the prompts → `false`.
 - `delivery`: `local` if the brief asks for local commits only (no pull requests); otherwise `null`.
 - `budget_usd`: a spending limit for the run, if stated.
+- `assessment`: `true` if the work will be judged by someone as a sample of the owner's engineering (a take-home, a coding challenge, a technical test, a graded assignment); otherwise `null`. The loop then stops after planning, so the owner approves the decisions they will have to defend.
 - `attribution`: `false` if the brief asks that commits and pull requests carry no AI attribution (no co-author trailer, no "generated with" footer); otherwise `null`.
 - `blocked_terms`: names that must never appear in the delivered repository (for example an unrelated project, a person or a company the brief says to keep out).
 - `local_only_paths`: repository paths (gitignore patterns) the brief says must never be committed.

@@ -25,6 +25,10 @@ The other tasks of the phase belong to future sessions. Do not do them ahead of 
 - Commit in Conventional Commits, small and cohesive, lowercase imperative subject, using the phase's suggested commits as a guide. End every commit message with the trailer `{{COMMIT_TRAILER}}` (skip it if that says "(none)").
 - {{BLOCKED_RULE}}
 
+### Design rules
+Before writing a rule or a check, search the code for one that already decides the same thing, and use it. The reviews block a change that breaks these rules:
+{{DESIGN_RULES}}
+
 ## 3. Mark the task in the phase file (on disk only)
 The plan lives in `.autopilot/`, which git never sees. Mark progress by editing the file on disk; never `git add` it (`git add -f` is forbidden). The loop reads the checkboxes from disk, so the mark needs no commit. `docs/plan/` holds the copy the loop publishes when the phase is delivered: never edit it.
 - change `### [ ] {{TASK_ID}}` to `### [x] {{TASK_ID}}`;
@@ -48,7 +52,7 @@ Mark only when the deliverable is done and tested. A criterion that asks for a m
 
 ## 6. Decisions without the owner
 - Technical choices (library, pattern, format, tool) are yours, as the architect: decide, record the trade-off (ADR or `Trade-off:` comment) and move on. That is never a reason to block.
-- For a requirement gap, follow the roadmap's confirmed decisions and assumptions; if neither covers it, adopt the most conservative assumption compatible with the spec, record it in an ADR or the README, and list it in `assumptions`.
+- For a requirement gap, follow the roadmap's confirmed decisions and assumptions (code that contradicts one is rejected in review); if neither covers it, adopt the most conservative assumption compatible with the spec, record it in an ADR or the README, and list it in `assumptions`.
 - A missing tool that runs in a container: use `docker run` with a pinned version, if Docker is available.
 
 ## 7. Git and accounts: already handled
