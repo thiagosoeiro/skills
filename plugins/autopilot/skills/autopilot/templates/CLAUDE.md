@@ -14,17 +14,19 @@ References: overview and commands in `README.md`, domain vocabulary in `GLOSSARY
 
 ## 2. Architecture
 - Layout: <the top-level folders and what each one owns; which way dependencies point>.
-- Interfaces are small and declared where they are consumed.
-- Add a layer, pattern or abstraction only when a requirement needs it. Structure stays proportional to the domain.
+- <With business rules, persistence and an entry point such as HTTP: "Use cases live in `<unit>`, which knows nothing about HTTP and depends on small interfaces that the infrastructure implements. The entry point only translates requests and results." Delete the line for a CLI, a library or plain CRUD.>
+- Interfaces are small and declared where they are consumed. No generic repository, and no interface that only mirrors the ORM.
+- Beyond that, add a layer, pattern or abstraction only when a requirement needs it. Structure stays proportional to the domain.
 - Explain the reasoning behind a technical decision before the code. Decisions that are hard to reverse, surprising without context and the result of a real trade-off get an ADR in `docs/adr/`. Smaller trade-offs get a one-line `Trade-off:` comment where they apply.
 
 ## 3. Data rules
 - <Project-specific invariants, for example: money is never a float; amounts are integer minor units.>
-- Validate at the trust boundary (user input, HTTP, files), and keep invariants inside constructors so an invalid value cannot be built.
+- Validate the shape of the input at the trust boundary (user input, HTTP, files) and business rules in the domain, each in one place. Keep invariants inside constructors so an invalid value cannot be built.
 
 ## 4. Code quality
 - **TDD:** write the failing test first. Every business rule has a readable, table-driven (or parameterized) unit test.
 - **Clean code, SOLID, DRY:** intention-revealing names, short cohesive functions, one home for each rule or meaningful literal. DRY is about knowledge, not similar-looking text.
+- **A rule is never retyped,** not even as a query filter: share it (an expression, a specification, a query fragment the domain owns). A comment does not excuse a second copy. If it truly cannot be shared, a test runs both copies over the same inputs, boundaries included. Database constraints that back a rule are a last line of defence, not a copy.
 - **Errors:** typed errors, wrapped with context, checked explicitly. No silent failures, no exceptions or panics for control flow.
 - <With an HTTP API: "Every error response is Problem Details (RFC 9457, `application/problem+json`) with a stable `code`, including 404 and 405 from the router; `detail` is written for the caller, never a library's raw message." Delete the line otherwise.>
 - **Production-ready by default** wherever the problem involves it: edge cases, concurrency, transactions, idempotency, timeouts and graceful shutdown.

@@ -26,6 +26,15 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 - Update sources: the user's config (`~/.claude/skill-updates.json`), a declarative catalog of known tools shipped with the plugin (`known-tools.json`: Composio CLI, graphify, Browser Use), the `npx skills` lock (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI, respecting pins and range constraints), and a git clone. Plugins are compared with their marketplace, read from Claude Code's own clone after a non-interactive `git fetch`, so private and non-GitHub marketplaces work; unversioned plugins are compared by commit.
 - Checks again when the day changes, when something installed changes, or an hour after a check that could not reach a source; otherwise the last report is shown at once. A 40-second budget, a lock between sessions (taken over when stale), one line when offline, GitHub's rate limit named, corrupt or old-format files reported without stopping the rest.
 
+## autopilot 0.3.0 — unreleased
+
+- The reviews get the phase's diff as a file (`.autopilot/phases/NN/phase.diff`), and so does the session that writes the pull request. Before, they ran `git diff` themselves, and a user hook that rewrites commands (such as rtk's) put it outside the read-only allowlist: every review of a run approved its phase without seeing the change. A review that never read the file now has no verdict and runs again.
+- Design rules shared by the planner, the tasks and the reviews (`prompts/design-rules.md`): one home per business rule, use cases apart from the entry point and behind small interfaces, each validation in its place. A `Trade-off:` comment no longer excuses a rule written twice.
+- A review can block on design, not only on behaviour: a business rule with a second home, a use case in the entry point, a dependency that points the wrong way. Code that contradicts an assumption of the roadmap blocks too, until the code or the assumption is corrected.
+- A final review of the whole repository runs before the last delivery, with the same fix loop.
+- A brief that is an assessment (a take-home, a coding challenge) stops after planning, with the decisions, the rejected options and the assumptions in `.autopilot/REPORT.md`. `--no-plan-only` skips the stop; `--plan-only` writes the same report.
+- The report of a finished run lists every nit the reviews left open.
+
 ## autopilot 0.2.0 — unreleased
 
 - macOS is no longer checked by CI: the macOS runner queue took 5 to 75 minutes for a 2.5-minute selftest. macOS stays supported and its code paths stay in place (see `docs/adr/0001-macos-out-of-ci.md`).

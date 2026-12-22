@@ -5,7 +5,8 @@
 # Part 1, an existing plan (self-contained on): dry-run; disk below the minimum (code 6, git untouched); a
 # session that says "done" without marking the checkbox (independent verification + fix session); a
 # red phase gate fixed by a phase session; a blocking code review finding (fix session, gates again,
-# second review approves); P1 cut on disk only; phase done on disk only, never in a commit, and the plan
+# second review approves); a final review of the whole repository before the last delivery only, whose
+# blocking finding is fixed; a review that never read the diff does not count; P1 cut on disk only; phase done on disk only, never in a commit, and the plan
 # not published to docs/plan/; plan backups; deny rules for local-only paths in the session's arguments; blocker with code 2 and report;
 # resuming on the same branch after the blocker, with the branch recreated and an owner commit on main;
 # usage limit mid-task (stops with a dirty tree, resumes, waits for resetsAt without spending an
@@ -19,7 +20,8 @@
 # published to docs/plan/ with relative paths); a blocked term in the plan stops delivery before it is
 # published; --no-attribution (a session that adds Claude Code's own trailer is rejected and fixed; the
 # setting survives a later run; the environment wins over it); `start` refusing a second plan;
-# --plan-only then `run --no-attribution`; `validate`; a detached `start` that outlives its shell and
+# --plan-only then `run --no-attribution`; a brief that is an assessment stops after planning, with its
+# decisions in the report, unless --no-plan-only; `validate`; a detached `start` that outlives its shell and
 # reads attribution off from the brief.
 set -euo pipefail
 
@@ -257,6 +259,9 @@ check "the second review saw the previous finding" grep -q "missing check" .auto
 # Gate rounds: red, green after the phase fix, green again after the review fix.
 check "phase gates ran again after the review fix" test "$(grep -c "gate \\[phase 02\\]" "$TMP/run1.log")" -eq 3
 check "review fix reached main" git cat-file -e main:fix-review.txt
+check "the review got the phase's diff as a file, stat first" bash -c "head -1 .autopilot/phases/02/phase.diff | grep -q '|' && grep -q '^diff --git' .autopilot/phases/02/phase.diff && grep -q '.autopilot/phases/02/phase.diff' .autopilot/phases/02/prompt-code-review-1.md"
+check "the design rules reach the task and the review, with no placeholder left" bash -c "grep -q 'One home per rule' .autopilot/phases/02/prompt-02.1-t1.md && grep -q 'One home per rule' .autopilot/phases/02/prompt-code-review-1.md && ! grep -q '{{' .autopilot/phases/02/prompt-*.md"
+check "no final review while another phase is pending" bash -c "! grep -q '^final-review ' '$calls'"
 check "review report kept, nit included" grep -q "\[nit\]" .autopilot/phases/02/review.md
 check "task sessions deny the local-only folder" grep -qxF 'Read(./.local-notes/**)' "$FAKE_STATE_DIR/args-task.txt"
 check "task sessions deny the unanchored draft-* pattern" grep -qxF 'Read(**/draft-*)' "$FAKE_STATE_DIR/args-task.txt"
@@ -312,6 +317,7 @@ check "stopped on the phase 03 branch" test "$(git branch --show-current)" = fea
 check "partial work left uncommitted" test -n "$(git status --porcelain)"
 
 step "third run: resumes the dirty tree, waits for the limit to reopen and finishes"
+export FAKE_FINAL_BLOCK_PHASES="03"
 set +e
 ap run --local >"$TMP/run3.log" 2>&1
 rc=$?
@@ -327,6 +333,11 @@ check "resumed with a fix session" test "$(grep -c "^fix-task 03.1$" "$calls")" 
 check "no false positive on the author" bash -c "! grep -q 'unexpected author' '$TMP/run2.log' '$TMP/run3.log'"
 check "owner's CLAUDE.local.md edit not flagged as tampering" bash -c "! grep -q 'Protected files were changed' '$TMP/run2.log' '$TMP/run3.log'"
 check "owner's CLAUDE.local.md edit kept" grep -q "owner's tweak" CLAUDE.local.md
+unset FAKE_FINAL_BLOCK_PHASES
+check "the last phase got a final review, repeated after its fix" test "$(grep -c '^final-review ' "$calls")" -eq 2
+check "the final review's blocking finding was fixed before delivery" bash -c "test \"\$(git show main:fix-review.txt | wc -l | tr -d ' ')\" -eq 2"
+check "the second final review saw the previous finding" grep -q "rule stated twice" .autopilot/phases/03/prompt-final-review-2.md
+check "the final review got every tracked file with its lines, and no placeholder is left" bash -c "grep -qE '^owner.txt:1$' .autopilot/phases/03/files.txt && ! grep -q '{{' .autopilot/phases/03/prompt-final-review-1.md"
 check "back on main" test "$(git branch --show-current)" = main
 check "phase 03 done on disk" grep -q '^status: done' .autopilot/plan/phase-03-beta.md
 check "interrupted session's partial work reached main" git cat-file -e main:deliverables/partial-03.1.txt
@@ -337,6 +348,7 @@ unset FAKE_LIMIT_TASKS FAKE_LIMIT_COUNT
 step "fourth run: nothing pending"
 check "exits with code 0 without sessions" bash -c "bash '$AP' run --local >/dev/null 2>&1"
 check "the final report says the run finished" grep -q "^# Autopilot finished" .autopilot/REPORT.md
+check "the final report lists each open nit once, with its place" bash -c "test \"\$(grep -c 'deliverables/x.txt. naming' .autopilot/REPORT.md)\" -eq 1 && grep -q 'deliverables/y.txt:7. helper copied' .autopilot/REPORT.md"
 check "no AI-usage reminder without the document" bash -c "! grep -q 'Complete docs/ai-usage.md' .autopilot/REPORT.md"
 
 step "remote main moves and the phase branch is rebased on it, with local main left behind"
@@ -394,11 +406,14 @@ git fetch -q origin
 git rebase -q origin/main
 check "reproduces the incident: local main behind the remote" test "$(git rev-parse main)" != "$(git rev-parse origin/main)"
 check "phase branch contains the remote" git merge-base --is-ancestor origin/main HEAD
+export FAKE_REVIEW_BLIND_PHASES="04"
 set +e
 ap run --local >"$TMP/run5.log" 2>&1
 rc=$?
 set -e
+unset FAKE_REVIEW_BLIND_PHASES
 check "exits with code 0" test "$rc" -eq 0
+check "a review that never read the diff does not count and runs again" bash -c "grep -q 'never read .autopilot/phases/04/phase.diff' '$TMP/run5.log' && test -f .autopilot/phases/04/prompt-code-review-2.md"
 check "moved the base to the current starting point" grep -q "main moved after it" "$TMP/run5.log"
 check "no false positive on local-only paths or integrity" bash -c "! grep -qE 'local-only paths|Protected files were changed' '$TMP/run5.log'"
 check "no false positive on the author" bash -c "! grep -q 'unexpected author' '$TMP/run5.log'"
@@ -679,6 +694,7 @@ rc=$?
 set -e
 check "exits with code 0 after planning" test "$rc" -eq 0
 check "says the plan is ready" grep -q "plan ready" "$TMP/start3.log"
+check "the report carries the decisions and assumptions, subsections included" bash -c "grep -q 'the plan waits for your approval' .autopilot/REPORT.md && grep -q 'D1: files. Rejected: a database.' .autopilot/REPORT.md && grep -q 'D2: one folder' .autopilot/REPORT.md && grep -q 'A1: one file is enough' .autopilot/REPORT.md && ! grep -q 'Share the prompts' .autopilot/REPORT.md"
 check "the brief file was copied" test -f .autopilot/input/brief.md
 check "the skill's author keeps the lines about writing it" bash -c "grep -q 'Designed and wrote, with AI assistance' .autopilot/templates/ai-usage.md && ! grep -q '<!-- author -->' .autopilot/templates/ai-usage.md"
 check "no phase branch, nothing delivered yet" test "$(git log --oneline | wc -l | tr -d ' ')" -eq 1
@@ -691,6 +707,28 @@ check "run continues from the plan" test "$rc" -eq 0
 check "the deliverable reached main" git cat-file -e main:deliverables/01.1.txt
 check "run --no-attribution saves the setting" grep -qx 'attribution=0' .autopilot/config
 check "and no commit carries AI attribution" bash -c "! git log --format=%B main | grep -qiE 'co-authored-by|generated with'"
+
+step "part 2: a brief that is an assessment stops after planning"
+export FAKE_PLAN_SETTINGS='{"self_contained": null, "delivery": null, "budget_usd": null, "assessment": true, "attribution": null, "blocked_terms": [], "local_only_paths": []}'
+for flag in "" --no-plan-only; do
+	mkdir -p "$TMP/assessment$flag"
+	cd "$TMP/assessment$flag"
+	set +e
+	ap start "Take-home: build one deliverable file." ${flag:+"$flag"} --foreground >"$TMP/start-assess$flag.log" 2>&1
+	rc=$?
+	set -e
+	check "assessment ${flag:-without a flag}: exits with code 0" test "$rc" -eq 0
+done
+unset FAKE_PLAN_SETTINGS
+check "--no-plan-only wins over the brief" git cat-file -e main:deliverables/01.1.txt
+cd "$TMP/assessment"
+check "no code before the owner approves" bash -c "! git cat-file -e main:deliverables/01.1.txt 2>/dev/null && grep -q 'the plan waits for your approval' .autopilot/REPORT.md"
+set +e
+ap run >"$TMP/run-assess.log" 2>&1
+rc=$?
+set -e
+check "resuming builds it" bash -c "test $rc -eq 0 && git cat-file -e main:deliverables/01.1.txt"
+cd "$plan_only"
 
 step "part 2: validate reports a broken plan"
 sed -i.bak 's/^### \[x\] 01.1 — Create the deliverable/### [x] 1.1 Create the deliverable/' .autopilot/plan/phase-01-setup.md

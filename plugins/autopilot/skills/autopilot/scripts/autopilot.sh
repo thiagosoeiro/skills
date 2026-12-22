@@ -30,7 +30,7 @@ if [[ ${BASH_VERSINFO[0]} -lt 4 || (${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO
 	exit 1
 fi
 
-readonly AUTOPILOT_VERSION="0.2.0"
+readonly AUTOPILOT_VERSION="0.3.0"
 # Where the skill is published: the AI-usage document links its prompts at this version's tag.
 readonly SKILL_REPO_URL="https://github.com/thiagosoeiro/skills"
 readonly SKILL_AUTHOR="thiagosoeiro"
@@ -1528,6 +1528,9 @@ verify_plan() { # head-before
 	[[ -z $problems ]] || printf '%s\n' "$problems"
 }
 
+# The rules the planner, the task sessions and both reviews share, written once.
+design_rules() { cat "$ASSETS_DIR/prompts/design-rules.md"; }
+
 build_plan_prompt() { # failures attempt
 	local inputs
 	inputs="$(for f in "$STATE_DIR"/input/*; do printf -- '- `%s`\n' "$(phase_rel "$f")"; done)"
@@ -1535,6 +1538,7 @@ build_plan_prompt() { # failures attempt
 		"INPUTS=$inputs" "SPEC=$STATE_REL/spec.md" "PLAN_DIR=$PLAN_DIR" \
 		"TEMPLATES=$STATE_REL/templates" "BASE_BRANCH=$BASE_BRANCH" \
 		"FAILURES=${1:-(none: first attempt)}" "ATTEMPT=$2" "MAX_ATTEMPTS=$MAX_ATTEMPTS" \
+		"DESIGN_RULES=$(design_rules)" \
 		"SELF_CONTAINED=$([[ $SELF_CONTAINED == 1 ]] && echo on || echo off)" \
 		"EXISTING_CODE=$(if [[ -n $(git ls-files | head -1) ]]; then echo "The repository already has code: read it before planning and plan on top of it."; else echo "The repository is empty: phase 1 sets the project up from scratch."; fi)" \
 		"ENVIRONMENT=$ENVIRONMENT_NOTES"$'\n'"$(delivery_note)"
@@ -1551,6 +1555,9 @@ apply_plan_settings() { # json
 	[[ -n $(config_get budget_usd) || -z $v ]] || ! is_number "$v" || config_set budget_usd "$v"
 	v="$(jq -r 'if .settings.attribution == false then "0" else "" end' <<<"$1")"
 	[[ -n $(config_get attribution) || -z $v ]] || config_set attribution 0
+	# Work that will be judged stops after planning: the owner has to defend these decisions.
+	v="$(jq -r '.settings.assessment // empty' <<<"$1")"
+	[[ -n $(config_get plan_only) || $v != true ]] || config_set plan_only 1
 	while IFS= read -r w; do config_add blocked-terms "$w"; done < <(jq -r '.settings.blocked_terms[]? // empty' <<<"$1")
 	while IFS= read -r w; do ensure_excluded "$w"; done < <(jq -r '.settings.local_only_paths[]? // empty' <<<"$1")
 	resolve_settings
@@ -1793,6 +1800,7 @@ common_vars() { # phase-file — NUL-separated, because values span several line
 		"ROADMAP=$PLAN_DIR/00-roadmap.md" \
 		"LOCAL_ONLY_PATHS=$(local_only_list)" \
 		"BLOCKED_RULE=$(blocked_rule)" \
+		"DESIGN_RULES=$(design_rules)" \
 		"COMMIT_TRAILER=${COMMIT_TRAILER:-(none)}" \
 		"ENVIRONMENT=$ENVIRONMENT_NOTES"$'\n'"$(delivery_note)"
 }
@@ -1814,7 +1822,7 @@ build_fix_prompt() {
 	task) target="finish and fix task **$id — $title** (priority $(task_priority "$f" "$id"))" ;;
 	phase) target="fix the phase gates: every task is marked, but the final phase check failed" ;;
 	ci) target="fix the CI of the phase's pull request, which failed on GitHub Actions" ;;
-	review) target="fix the blocking findings of the code review of the whole phase; a finding you prove wrong gets no code change, only the reason in summary" ;;
+	review) target="fix the blocking findings of the review; a finding you prove wrong gets no code change, only the reason in summary" ;;
 	esac
 	[[ -n $previous_log ]] && previous_log="$(phase_rel "$previous_log")"
 	render "$ASSETS_DIR/prompts/fix.md" "${vars[@]}" \
@@ -1823,10 +1831,51 @@ build_fix_prompt() {
 		"GIT_STATE=$(git_state_summary)" "PHASE_COMMITS=$(phase_commits_summary)"
 }
 
-build_review_prompt() { # phase-file previous-findings
+# What a read-only session must read goes into a file: a PreToolUse hook of the user may rewrite
+# `git diff` into a command outside the session's allowlist, and then the session never sees the change.
+write_phase_diff() { # phase-file -> path
+	local out range
+	out="$(phase_state_dir "$1")/phase.diff"
+	range="$(phase_base_ref)...HEAD"
+	{
+		git --no-pager diff --no-color --no-ext-diff --stat=200 "$range" &&
+			echo &&
+			git --no-pager diff --no-color --no-ext-diff "$range"
+	} >"$out" || die "$EXIT_EXHAUSTED" "could not write the diff of phase $(phase_num "$1")"
+	phase_rel "$out"
+}
+
+write_file_list() { # phase-file -> path ("path:lines" of every tracked text file)
+	local out
+	out="$(phase_state_dir "$1")/files.txt"
+	git --no-pager grep --no-color -I -c '' HEAD -- | sed 's/^HEAD://' >"$out" ||
+		die "$EXIT_EXHAUSTED" "could not list the tracked files for the final review"
+	phase_rel "$out"
+}
+
+# Did the session read this file? Only a Read call that did not fail counts.
+session_read_file() { # log path
+	# The name goes without its slash: Git Bash would rewrite an argument that looks like a path.
+	jq -R 'fromjson? | select(type == "object")' "$1" 2>/dev/null | jq -s -e --arg name "${2##*/}" '
+		[.[] | select(.type == "user") | .message.content | arrays | .[] | objects
+			| select(.type == "tool_result" and .is_error == true) | .tool_use_id] as $failed
+		| any(.[] | select(.type == "assistant") | .message.content | arrays | .[] | objects;
+			.type == "tool_use" and .name == "Read"
+			and ((.input.file_path // "") | gsub("\\\\"; "/") | endswith("/" + $name))
+			and (.id as $id | $failed | index($id) | not))' >/dev/null
+}
+
+build_final_review_prompt() { # phase-file previous-findings files-path
 	local vars=()
 	mapfile -d '' -t vars < <(common_vars "$1")
-	render "$ASSETS_DIR/prompts/review.md" "${vars[@]}" \
+	render "$ASSETS_DIR/prompts/final-review.md" "${vars[@]}" "FILES=$3" \
+		"GATES_REPORT=$(cat "$(phase_state_dir "$1")/gates-phase.md" 2>/dev/null)" "PREVIOUS_FINDINGS=$2"
+}
+
+build_review_prompt() { # phase-file previous-findings diff-path
+	local vars=()
+	mapfile -d '' -t vars < <(common_vars "$1")
+	render "$ASSETS_DIR/prompts/review.md" "${vars[@]}" "DIFF=$3" \
 		"BASE_REF=$(phase_base_ref)" "PHASE_COMMITS=$(phase_commits_summary)" \
 		"GATES_REPORT=$(cat "$(phase_state_dir "$1")/gates-phase.md" 2>/dev/null)" "PREVIOUS_FINDINGS=$2"
 }
@@ -1888,13 +1937,53 @@ EOF
 	error "report: $(phase_rel "$STATE_DIR/REPORT.md")"
 }
 
+# The body of a roadmap section, subsections included.
+roadmap_section() { # title
+	awk -v t="$1" '
+		/^#+ / { match($0, /^#+/); if (p && RLENGTH <= level) p = 0 }
+		p
+		/^#+ / && !p && index($0, t) { p = 1; level = RLENGTH }' "$REPO_ROOT/$PLAN_DIR/00-roadmap.md" 2>/dev/null || true
+}
+
+# Nits of every review of the run, each once: they never block, so this is the only place the owner sees them.
+open_nits() {
+	local files=("$STATE_DIR"/phases/*/*-nits.jsonl)
+	[[ ${#files[@]} -gt 0 ]] || return 0
+	jq -r -s 'unique_by([.file, .summary]) | .[]
+		| "- `\(.file)\(if .line then ":\(.line)" else "" end)` \(.summary)\n  - Suggested fix: \(.suggested_fix)"' "${files[@]}"
+}
+
+# The stop after planning: the decisions the owner approves, or changes, before any code exists.
+write_plan_report() {
+	REPORT_WRITTEN=1
+	cat >"$STATE_DIR/REPORT.md" <<EOF
+# Autopilot stopped: the plan waits for your approval ($(date '+%Y-%m-%d %H:%M'))
+
+No code was written. These are the decisions the whole project will be built on. If you prefer a rejected
+option, edit \`$PLAN_DIR/00-roadmap.md\` and the phases it changes, or delete \`$STATE_REL/\` and start again
+with your preference in the brief.
+
+## Decisions
+$(roadmap_section "Decisions")
+
+## Assumptions
+$(roadmap_section "Assumptions")
+
+## How to resume
+\`/autopilot --resume\` or \`$ORIGIN_SCRIPT run\`.
+EOF
+	ok "report: $(phase_rel "$STATE_DIR/REPORT.md")"
+}
+
 # The report of a run that delivered everything: what is left to the owner.
 write_done_report() {
-	local left
-	left="$(awk '/^#+ /{p=0} p; /^#+ .*Left to the owner/{p=1}' "$REPO_ROOT/$PLAN_DIR/00-roadmap.md" 2>/dev/null || true)"
+	local left nits
+	left="$(roadmap_section "Left to the owner")"
+	nits="$(open_nits)"
 	{
 		printf '# Autopilot finished (%s)\n\nEvery requested phase is delivered. Total cost: US$ %s.\n' "$(date '+%Y-%m-%d %H:%M')" "$(total_cost)"
 		[[ -z ${left//[[:space:]]/} ]] || printf '\n## Left to you by the plan\n%s\n' "$left"
+		[[ -z $nits ]] || printf '\n## Notes the reviews left open\nNone blocked the delivery, and a later phase may have fixed some. Read them before you present the work.\n%s\n' "$nits"
 		if git cat-file -e HEAD:docs/ai-usage.md 2>/dev/null; then
 			printf '\n## Complete docs/ai-usage.md\nIt was written inside the run and cannot know what came after it. Add only what really happens:\n'
 			printf -- '- **Human role:** what you check by hand, the fixes you ask for, the code you review.\n'
@@ -1961,51 +2050,67 @@ review_findings() { # review-json severity("" = all) -> Markdown list
 		"- [\(.severity)] `\(.file)\(if .line then ":\(.line)" else "" end)` \(.summary)\n  - Failure scenario: \(.failure_scenario)\n  - Suggested fix: \(.suggested_fix)"' <<<"$1"
 }
 
-# Read-only code review of the whole phase diff, after the phase gates and before the PR. The gates
+# Read-only review after the phase gates and before the PR: of the phase's diff (kind "code") or, before the
+# last delivery, of the whole repository (kind "final"), which sees what no single diff shows. The gates
 # prove what is tested; the review looks for what is not. A blocking finding opens a fix session, then
-# the gates run again and the review repeats (up to MAX_ATTEMPTS fixes). Nits never block.
-review_phase() {
-	local f="$1" sdir num report prompt log json blocking n=0 fixes=0 broken=0 previous="(none: first review)"
+# the gates run again and the review repeats (up to MAX_ATTEMPTS fixes). Nits never block; they go to the
+# final report.
+review_phase() { # phase-file kind(code|final)
+	local f="$1" kind="$2" sdir num report nits evidence prompt log json blocking n=0 fixes=0 broken=0 previous="(none: first review)"
 	sdir="$(phase_state_dir "$f")"
 	num="$(phase_num "$f")"
 	report="$sdir/review.md"
+	[[ $kind != final ]] || report="$sdir/final-review.md"
+	nits="$sdir/$kind-review-nits.jsonl"
+	: >"$nits"
 	TRANSIENT_WAITED=0
 	TRANSIENT_STREAK=0
 	while :; do
 		n=$((n + 1))
-		prompt="$sdir/prompt-code-review-$n.md"
-		log="$(fresh_log "$sdir/logs/$RUN_ID-code-review-$n")"
-		build_review_prompt "$f" "$previous" >"$prompt"
-		run_session read-only "$prompt" "$ASSETS_DIR/schemas/review.json" "$log" "autopilot F$num code-review $n" "$f"
+		prompt="$sdir/prompt-$kind-review-$n.md"
+		log="$(fresh_log "$sdir/logs/$RUN_ID-$kind-review-$n")"
+		if [[ $kind == final ]]; then
+			evidence="$(write_file_list "$f")"
+			build_final_review_prompt "$f" "$previous" "$evidence" >"$prompt"
+		else
+			evidence="$(write_phase_diff "$f")"
+			build_review_prompt "$f" "$previous" "$evidence" >"$prompt"
+		fi
+		run_session read-only "$prompt" "$ASSETS_DIR/schemas/review.json" "$log" "autopilot F$num $kind-review $n" "$f"
 		if [[ $SESSION_OUTCOME == transient ]]; then
 			wait_transient "$log"
 			continue
+		fi
+		if [[ $SESSION_OUTCOME == ok ]] && ! session_read_file "$log" "$evidence"; then
+			warn "the review never read $evidence; its verdict does not count"
+			SESSION_OUTCOME="interrupted"
 		fi
 		if [[ $SESSION_OUTCOME != ok ]]; then
 			# No verdict is not an approval: the phase does not ship unreviewed.
 			broken=$((broken + 1))
 			[[ $broken -lt $MAX_ATTEMPTS ]] || {
-				write_exhausted_report "$f" "Code review" "- The review session ended without a verdict $broken times. Last log: \`$(phase_rel "$log")\`."
-				die "$EXIT_EXHAUSTED" "code review of phase $num gave no verdict after $broken sessions"
+				write_exhausted_report "$f" "${kind^} review" "- The review ended $broken times without a verdict, or without reading \`$evidence\`. Last log: \`$(phase_rel "$log")\`."
+				die "$EXIT_EXHAUSTED" "$kind review of phase $num gave no valid verdict after $broken sessions"
 			}
-			warn "review session ended without a verdict; reviewing again"
+			warn "review session ended without a valid verdict; reviewing again"
 			continue
 		fi
 		TRANSIENT_STREAK=0
 		json="$SESSION_JSON"
-		printf '# Code review %s of phase %s\n\n%s\n\n%s\n' "$n" "$num" "$(jq -r '.summary' <<<"$json")" \
+		printf '# %s review %s of phase %s\n\n%s\n\n%s\n' "${kind^}" "$n" "$num" "$(jq -r '.summary' <<<"$json")" \
 			"$(review_findings "$json" "")" >"$report"
+		jq -c '.findings[] | select(.severity == "nit")' <<<"$json" >>"$nits"
 		blocking="$(review_findings "$json" blocking)"
 		if [[ -z $blocking ]]; then
-			ok "code review approved phase $num ($(jq '.findings | length' <<<"$json") non-blocking note(s); $(phase_rel "$report"))"
+			ok "$kind review approved phase $num ($(jq '.findings | length' <<<"$json") non-blocking note(s); $(phase_rel "$report"))"
 			return 0
 		fi
 		[[ $fixes -lt $MAX_ATTEMPTS ]] || {
-			write_exhausted_report "$f" "Code review" "$blocking"
-			die "$EXIT_EXHAUSTED" "code review of phase $num still has blocking findings after $MAX_ATTEMPTS fixes"
+			write_exhausted_report "$f" "${kind^} review" "$blocking"
+			die "$EXIT_EXHAUSTED" "$kind review of phase $num still has blocking findings after $MAX_ATTEMPTS fixes"
 		}
 		fixes=$((fixes + 1))
-		warn "code review found blocking issues; opening a fix session ($fixes/$MAX_ATTEMPTS):"$'\n'"$blocking"
+		warn "$kind review found blocking issues; opening a fix session ($fixes/$MAX_ATTEMPTS):"$'\n'"$blocking"
 		execute_fix review "$f" "$blocking" "$fixes" || warn "the review fix session did not finish; reviewing again"
 		close_phase_gates "$f"
 		previous="$blocking"
@@ -2089,7 +2194,7 @@ build_pr_text() { # phase-file -> writes title and body to $sdir/pr-title.txt an
 	prompt="$sdir/prompt-pr.md"
 	log="$(fresh_log "$sdir/logs/$RUN_ID-pr")"
 	mapfile -d '' -t vars < <(common_vars "$f")
-	render "$ASSETS_DIR/prompts/pr.md" "${vars[@]}" \
+	render "$ASSETS_DIR/prompts/pr.md" "${vars[@]}" "DIFF=$(write_phase_diff "$f")" \
 		"PHASE_COMMITS=$(phase_commits_summary)" \
 		"GATES_REPORT=$(cat "$sdir/gates-phase.md" 2>/dev/null)" >"$prompt"
 	# One session only: if writing fails (transient errors included), the fallback text is enough.
@@ -2232,6 +2337,14 @@ deliver_phase() {
 # =============================================================================
 # main loop
 # =============================================================================
+# No other phase of the plan is pending, whatever range this run was given.
+is_last_phase() {
+	local other
+	while IFS= read -r other; do
+		[[ $other == "$1" || $(phase_status "$other") == "done" ]] || return 1
+	done < <(plan_files)
+}
+
 run_phase() {
 	local f="$1" num line id title rest last=""
 	num="$(phase_num "$f")"
@@ -2260,7 +2373,8 @@ run_phase() {
 
 	info "every task of phase $num is marked; final phase check"
 	close_phase_gates "$f"
-	review_phase "$f"
+	review_phase "$f" code
+	if is_last_phase "$f"; then review_phase "$f" final; fi
 	mark_phase_done "$f"
 	deliver_phase "$f"
 	notify "autopilot: phase $num done"
@@ -2287,7 +2401,8 @@ cmd_run() {
 	fi
 	if [[ $PLAN_ONLY == 1 ]]; then
 		config_set plan_only 0
-		ok "plan ready in $PLAN_DIR/ (--plan-only); review it and resume with \`/autopilot --resume\` or \`$ORIGIN_SCRIPT run\`"
+		write_plan_report
+		ok "plan ready in $PLAN_DIR/; read its decisions in $STATE_REL/REPORT.md and resume with \`/autopilot --resume\` or \`$ORIGIN_SCRIPT run\`"
 		notify "autopilot: plan ready for review"
 		return 0
 	fi
@@ -2376,7 +2491,7 @@ dry_run() {
 		echo "Next task    : (none — only closing the phase is left: gates, review, PR and merge)"
 	fi
 	echo "Session      : $CLAUDE_BIN -p --permission-mode $PERMISSION_MODE${MODEL:+ --model $MODEL}${EFFORT:+ --effort $EFFORT} (timeout ${SESSION_TIMEOUT}s, $MAX_ATTEMPTS attempts)"
-	echo "Review       : read-only code review of the phase diff after the phase gates (blocking findings → fix, gates, review again)"
+	echo "Review       : read-only code review of the phase diff after the phase gates (blocking findings → fix, gates, review again); before the last delivery, a final review of the whole repository"
 	echo "Delivery     : $([[ $LOCAL -eq 1 ]] && echo 'local merge' || echo "push + PR + CI$([[ $OPT_NO_MERGE -eq 1 ]] && echo ' (no merge)' || echo ' + merge --rebase')")"
 	if [[ $LOCAL -eq 0 ]] && has_remote; then
 		resolve_gh_user
@@ -2435,7 +2550,7 @@ init_repo() {
 }
 
 cmd_start() {
-	local input="" origin="" tmp foreground=0 plan_only=0 self_contained="" local_="" budget="" attribution="" a run_args=()
+	local input="" origin="" tmp foreground=0 plan_only="" self_contained="" local_="" budget="" attribution="" a run_args=()
 	local excludes=() words=()
 	while [[ $# -gt 0 ]]; do
 		case "$1" in
@@ -2447,6 +2562,7 @@ cmd_start() {
 		--exclude) excludes+=("${2:?--exclude needs a path pattern}"); shift ;;
 		--block-term) words+=("${2:?--block-term needs a term}"); shift ;;
 		--plan-only) plan_only=1 ;;
+		--no-plan-only) plan_only=0 ;;
 		--foreground) foreground=1 ;;
 		--model | --effort | --attempts | --timeout) run_args+=("$1" "${2:?$1 needs a value}"); shift ;;
 		--no-merge | --skip-p1 | -q | --quiet) run_args+=("$1") ;;
@@ -2654,7 +2770,8 @@ Flags of start (saved in .autopilot/config; they win over the brief):
   --exclude PAT    one more local-only path (gitignore pattern), repeatable
   --block-term T    a term nothing tracked may contain, repeatable
   --no-attribution no AI trailer on commits, no footer on PRs (also a flag of run)
-  --plan-only      stop after planning, so you can review the plan; then `run`
+  --plan-only / --no-plan-only   stop after planning, so you can review the plan; then `run`
+                   (default: only when the brief is an assessment, such as a take-home)
   --foreground     run in this terminal instead of the background
 
 Flags of run (and start):

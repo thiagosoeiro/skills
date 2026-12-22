@@ -18,6 +18,8 @@
 #   FAKE_ATTRIBUTION_TASKS    the first session ignores the attribution setting and adds Claude Code's default
 #   FAKE_REVIEW_BLOCK_PHASES  the first code review of these phases (e.g. "02") returns a blocking finding;
 #                             every other review approves with one nit
+#   FAKE_REVIEW_BLIND_PHASES  the first code review of these phases approves without reading the diff
+#   FAKE_FINAL_BLOCK_PHASES   the first final review of these phases returns a blocking finding
 #   FAKE_STATE_DIR            where the fake keeps what it already did (outside the repository)
 #
 # A normal task session commits its code in two separate commits and marks the task in the phase
@@ -69,8 +71,9 @@ mark_task() { # marks the header and the criteria of the task section, on disk
 		{ print }' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
 }
 
-respond() { # structured-output-json
+respond() { # structured-output-json [file the session read]
 	jq -cn '{type: "system", subtype: "init"}'
+	[[ -z ${2:-} ]] || jq -cn --arg p "$2" '{type: "assistant", message: {content: [{type: "tool_use", id: "read1", name: "Read", input: {file_path: $p}}]}}'
 	jq -cn --arg c "git commit (fake)" '{type: "assistant", message: {content: [{type: "tool_use", name: "Bash", input: {command: $c}}]}}'
 	jq -cn --argjson so "$1" '{type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: 0.01, result: "ok", structured_output: $so}'
 }
@@ -82,7 +85,7 @@ result() { # status task summary
 write_plan() { # valid(1|0)
 	mkdir -p .autopilot/plan
 	printf '# Spec\n\n## Functional requirements\n- R1: a deliverable file.\n' >.autopilot/spec.md
-	printf '# Roadmap\n\n## Minimum complete submission\n- R1\n\n## Left to the owner\n- Share the prompts the brief asks for.\n' >.autopilot/plan/00-roadmap.md
+	printf '# Roadmap\n\n## Minimum complete submission\n- R1\n\n## 4. Decisions\n- D1: files. Rejected: a database.\n\n### Details\n- D2: one folder.\n\n## 5. Assumptions\n- A1: one file is enough.\n\n## Left to the owner\n- Share the prompts the brief asks for.\n' >.autopilot/plan/00-roadmap.md
 	local gates='task_gates:
   - test -d deliverables
 phase_gates:
@@ -192,12 +195,31 @@ fix-phase)
 	;;
 review)
 	phase="$(basename "$file" | cut -d- -f2)"
+	# Like the real CLI on Windows, the path is absolute with backslashes.
+	diff="$(grep -m1 -oE '\.autopilot/phases/[0-9]+/phase\.diff' <<<"$prompt")"
+	[[ -s $diff ]] || { echo "fake-claude: no diff to review" >&2; exit 1; }
+	read_path="D:\\repo\\${diff//\//\\}"
+	if contains "${FAKE_REVIEW_BLIND_PHASES:-}" "$phase" && [[ ! -f $state/blind-$phase ]]; then
+		touch "$state/blind-$phase"
+		read_path=""
+	fi
 	nit='{severity: "nit", file: "deliverables/x.txt", summary: "naming", failure_scenario: "none", suggested_fix: "rename"}'
 	if contains "${FAKE_REVIEW_BLOCK_PHASES:-}" "$phase" && [[ ! -f $state/reviewed-$phase ]]; then
 		touch "$state/reviewed-$phase"
-		respond "$(jq -cn "{summary: \"blocking issue\", findings: [{severity: \"blocking\", file: \"deliverables/x.txt\", line: 1, summary: \"missing check\", failure_scenario: \"empty input breaks\", suggested_fix: \"add the check\"}, $nit]}")"
+		respond "$(jq -cn "{summary: \"blocking issue\", findings: [{severity: \"blocking\", file: \"deliverables/x.txt\", line: 1, summary: \"missing check\", failure_scenario: \"empty input breaks\", suggested_fix: \"add the check\"}, $nit]}")" "$read_path"
 	else
-		respond "$(jq -cn "{summary: \"looks good\", findings: [$nit]}")"
+		respond "$(jq -cn "{summary: \"looks good\", findings: [$nit]}")" "$read_path"
+	fi
+	;;
+final-review)
+	phase="$(basename "$file" | cut -d- -f2)"
+	files="$(grep -m1 -oE '\.autopilot/phases/[0-9]+/files\.txt' <<<"$prompt")"
+	[[ -s $files ]] || { echo "fake-claude: no file list for the final review" >&2; exit 1; }
+	if contains "${FAKE_FINAL_BLOCK_PHASES:-}" "$phase" && [[ ! -f $state/final-$phase ]]; then
+		touch "$state/final-$phase"
+		respond "$(jq -cn '{summary: "a rule has two homes", findings: [{severity: "blocking", file: "deliverables/x.txt", summary: "rule stated twice", failure_scenario: "only one copy is updated", suggested_fix: "share it"}]}')" "$files"
+	else
+		respond "$(jq -cn '{summary: "accepted", findings: [{severity: "nit", file: "deliverables/y.txt", line: 7, summary: "helper copied", failure_scenario: "none", suggested_fix: "share the helper"}]}')" "$files"
 	fi
 	;;
 fix-review)
