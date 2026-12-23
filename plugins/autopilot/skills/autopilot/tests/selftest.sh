@@ -255,7 +255,7 @@ check "task fix session was called" grep -q "^fix-task 02.1$" "$calls"
 check "phase fix session was called" grep -q "^fix-phase " "$calls"
 check "code review ran twice on phase 02" test -f .autopilot/phases/02/prompt-code-review-2.md -a ! -f .autopilot/phases/02/prompt-code-review-3.md
 check "blocking finding opened a review fix session" test "$(grep -c "^fix-review " "$calls")" -eq 1
-check "the second review saw the previous finding" grep -q "missing check" .autopilot/phases/02/prompt-code-review-2.md
+check "the second review saw the previous findings, nit included" bash -c "grep -q 'missing check' .autopilot/phases/02/prompt-code-review-2.md && grep -q '\[nit\].*naming' .autopilot/phases/02/prompt-code-review-2.md"
 # Gate rounds: red, green after the phase fix, green again after the review fix.
 check "phase gates ran again after the review fix" test "$(grep -c "gate \\[phase 02\\]" "$TMP/run1.log")" -eq 3
 check "review fix reached main" git cat-file -e main:fix-review.txt
@@ -348,7 +348,8 @@ unset FAKE_LIMIT_TASKS FAKE_LIMIT_COUNT
 step "fourth run: nothing pending"
 check "exits with code 0 without sessions" bash -c "bash '$AP' run --local >/dev/null 2>&1"
 check "the final report says the run finished" grep -q "^# Autopilot finished" .autopilot/REPORT.md
-check "the final report lists each open nit once, with its place" bash -c "test \"\$(grep -c 'deliverables/x.txt. naming' .autopilot/REPORT.md)\" -eq 1 && grep -q 'deliverables/y.txt:7. helper copied' .autopilot/REPORT.md"
+check "the final review got each nit of the phases once" test "$(grep -c 'deliverables/x.txt. naming' .autopilot/phases/03/prompt-final-review-1.md)" -eq 1
+check "the final report lists only the nits the final review left open" bash -c "! grep -q 'deliverables/x.txt. naming' .autopilot/REPORT.md && test \"\$(grep -c 'deliverables/y.txt:7. helper copied' .autopilot/REPORT.md)\" -eq 1"
 check "no AI-usage reminder without the document" bash -c "! grep -q 'Complete docs/ai-usage.md' .autopilot/REPORT.md"
 
 step "remote main moves and the phase branch is rebased on it, with local main left behind"
@@ -571,6 +572,7 @@ check "no remote: delivered locally to main" git cat-file -e main:deliverables/0
 check "phase 01 done on disk" grep -q '^status: done' .autopilot/plan/phase-01-setup.md
 check "the plan never reached git" test -z "$(git ls-files | grep -E '^\.autopilot')"
 check "the spec, the plan and an index published to docs/plan/" bash -c "git cat-file -e main:docs/plan/spec.md && git cat-file -e main:docs/plan/00-roadmap.md && git cat-file -e main:docs/plan/README.md"
+check "the published roadmap's checklist has no empty boxes" bash -c "git show main:docs/plan/00-roadmap.md | grep -qxF -- '- R1' && grep -qxF -- '- [ ] R1' .autopilot/plan/00-roadmap.md"
 check "the published phase holds its marks and status" bash -c "git show main:docs/plan/phase-01-setup.md | grep -q '^### \\[x\\] 01.1' && git show main:docs/plan/phase-01-setup.md | grep -q '^status: done'"
 check "published paths are relative" bash -c "git show main:docs/plan/phase-01-setup.md | grep -qxF -- '- Read first: \`spec.md\`, \`00-roadmap.md\`, the \`CLAUDE.md\` template.'"
 check "the index links each phase with its title" bash -c "git show main:docs/plan/README.md | grep -qF -- '- [phase-01-setup.md](phase-01-setup.md): Setup'"

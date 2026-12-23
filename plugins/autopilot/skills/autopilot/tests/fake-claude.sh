@@ -85,7 +85,7 @@ result() { # status task summary
 write_plan() { # valid(1|0)
 	mkdir -p .autopilot/plan
 	printf '# Spec\n\n## Functional requirements\n- R1: a deliverable file.\n' >.autopilot/spec.md
-	printf '# Roadmap\n\n## Minimum complete submission\n- R1\n\n## 4. Decisions\n- D1: files. Rejected: a database.\n\n### Details\n- D2: one folder.\n\n## 5. Assumptions\n- A1: one file is enough.\n\n## Left to the owner\n- Share the prompts the brief asks for.\n' >.autopilot/plan/00-roadmap.md
+	printf '# Roadmap\n\n## Minimum complete submission\n- [ ] R1\n\n## 4. Decisions\n- D1: files. Rejected: a database.\n\n### Details\n- D2: one folder.\n\n## 5. Assumptions\n- A1: one file is enough.\n\n## Left to the owner\n- Share the prompts the brief asks for.\n' >.autopilot/plan/00-roadmap.md
 	local gates='task_gates:
   - test -d deliverables
 phase_gates:

@@ -30,7 +30,7 @@ if [[ ${BASH_VERSINFO[0]} -lt 4 || (${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO
 	exit 1
 fi
 
-readonly AUTOPILOT_VERSION="0.3.0"
+readonly AUTOPILOT_VERSION="0.3.1"
 # Where the skill is published: the AI-usage document links its prompts at this version's tag.
 readonly SKILL_REPO_URL="https://github.com/thiagosoeiro/skills"
 readonly SKILL_AUTHOR="thiagosoeiro"
@@ -1945,9 +1945,12 @@ roadmap_section() { # title
 		/^#+ / && !p && index($0, t) { p = 1; level = RLENGTH }' "$REPO_ROOT/$PLAN_DIR/00-roadmap.md" 2>/dev/null || true
 }
 
-# Nits of every review of the run, each once: they never block, so this is the only place the owner sees them.
+# Nits still open: they never block, so the final report is the only place the owner sees them. The final review
+# judges the nits of the phases again, so once it has a verdict only its list counts.
 open_nits() {
-	local files=("$STATE_DIR"/phases/*/*-nits.jsonl)
+	local files=("$STATE_DIR"/phases/*/*-nits.jsonl) final
+	final="$(phase_state_dir "$(plan_files | tail -1)")/final-review-nits.jsonl"
+	[[ ! -f $final ]] || files=("$final")
 	[[ ${#files[@]} -gt 0 ]] || return 0
 	jq -r -s 'unique_by([.file, .summary]) | .[]
 		| "- `\(.file)\(if .line then ":\(.line)" else "" end)` \(.summary)\n  - Suggested fix: \(.suggested_fix)"' "${files[@]}"
@@ -1983,7 +1986,7 @@ write_done_report() {
 	{
 		printf '# Autopilot finished (%s)\n\nEvery requested phase is delivered. Total cost: US$ %s.\n' "$(date '+%Y-%m-%d %H:%M')" "$(total_cost)"
 		[[ -z ${left//[[:space:]]/} ]] || printf '\n## Left to you by the plan\n%s\n' "$left"
-		[[ -z $nits ]] || printf '\n## Notes the reviews left open\nNone blocked the delivery, and a later phase may have fixed some. Read them before you present the work.\n%s\n' "$nits"
+		[[ -z $nits ]] || printf '\n## Notes the reviews left open\nNone blocked the delivery. Read them before you present the work.\n%s\n' "$nits"
 		if git cat-file -e HEAD:docs/ai-usage.md 2>/dev/null; then
 			printf '\n## Complete docs/ai-usage.md\nIt was written inside the run and cannot know what came after it. Add only what really happens:\n'
 			printf -- '- **Human role:** what you check by hand, the fixes you ask for, the code you review.\n'
@@ -2053,8 +2056,8 @@ review_findings() { # review-json severity("" = all) -> Markdown list
 # Read-only review after the phase gates and before the PR: of the phase's diff (kind "code") or, before the
 # last delivery, of the whole repository (kind "final"), which sees what no single diff shows. The gates
 # prove what is tested; the review looks for what is not. A blocking finding opens a fix session, then
-# the gates run again and the review repeats (up to MAX_ATTEMPTS fixes). Nits never block; they go to the
-# final report.
+# the gates run again and the review repeats (up to MAX_ATTEMPTS fixes). Nits never block; each review gets
+# the open ones and lists again those that still hold, and the last list goes to the final report.
 review_phase() { # phase-file kind(code|final)
 	local f="$1" kind="$2" sdir num report nits evidence prompt log json blocking n=0 fixes=0 broken=0 previous="(none: first review)"
 	sdir="$(phase_state_dir "$f")"
@@ -2062,7 +2065,12 @@ review_phase() { # phase-file kind(code|final)
 	report="$sdir/review.md"
 	[[ $kind != final ]] || report="$sdir/final-review.md"
 	nits="$sdir/$kind-review-nits.jsonl"
-	: >"$nits"
+	# New reviews make an earlier final verdict stale.
+	rm -f "$nits" "$sdir/final-review-nits.jsonl"
+	if [[ $kind == final ]]; then
+		json="$(open_nits)"
+		[[ -z $json ]] || previous="Nits of the phase reviews:"$'\n'"$json"
+	fi
 	TRANSIENT_WAITED=0
 	TRANSIENT_STREAK=0
 	while :; do
@@ -2099,7 +2107,7 @@ review_phase() { # phase-file kind(code|final)
 		json="$SESSION_JSON"
 		printf '# %s review %s of phase %s\n\n%s\n\n%s\n' "${kind^}" "$n" "$num" "$(jq -r '.summary' <<<"$json")" \
 			"$(review_findings "$json" "")" >"$report"
-		jq -c '.findings[] | select(.severity == "nit")' <<<"$json" >>"$nits"
+		jq -c '.findings[] | select(.severity == "nit")' <<<"$json" >"$nits"
 		blocking="$(review_findings "$json" blocking)"
 		if [[ -z $blocking ]]; then
 			ok "$kind review approved phase $num ($(jq '.findings | length' <<<"$json") non-blocking note(s); $(phase_rel "$report"))"
@@ -2113,7 +2121,7 @@ review_phase() { # phase-file kind(code|final)
 		warn "$kind review found blocking issues; opening a fix session ($fixes/$MAX_ATTEMPTS):"$'\n'"$blocking"
 		execute_fix review "$f" "$blocking" "$fixes" || warn "the review fix session did not finish; reviewing again"
 		close_phase_gates "$f"
-		previous="$blocking"
+		previous="$(review_findings "$json" "")"
 	done
 }
 
@@ -2164,6 +2172,8 @@ publish_plan() {
 	for src in "$STATE_DIR/spec.md" "$REPO_ROOT/$PLAN_DIR"/*.md; do
 		[[ -f $src ]] && published_copy <"$src" >"$tmp/${src##*/}"
 	done
+	# Nothing ever marks the roadmap's checklist, so its empty boxes would read as work not done.
+	sed -E 's/^([[:space:]]*[-*]) \[ \] /\1 /' "$tmp/00-roadmap.md" >"$tmp/roadmap" && mv "$tmp/roadmap" "$tmp/00-roadmap.md"
 	published_index "$tmp" >"$tmp/README.md"
 	if has_blocked_strings; then
 		hit="$(grep -rihoF -f "$BLOCKED_FILE" "$tmp" | head -1 || true)"

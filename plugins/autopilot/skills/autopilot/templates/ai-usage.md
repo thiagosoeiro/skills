@@ -19,7 +19,7 @@ This repository was built by [autopilot]({{SKILL_URL}}), a Claude Code skill by 
 - **A plan before any code.** The brief became a numbered spec and a phased plan with acceptance criteria per task, published in [`docs/plan/`](plan/).
 - **One task per session.** Each task ran in a fresh session with no memory of the others; continuity lived in git and in the plan.
 - **Verified by the loop, not by the model.** After every task the loop itself ran <the check command>, checked that the commits exist, the tree is clean and every acceptance criterion is marked, and rejected the task otherwise.
-- **Reviewed before it lands.** A read-only code review of each phase's diff ran before delivery; blocking findings went back to a fix session. A final review of the whole repository ran before the last delivery.
+- **Reviewed before it lands.** A read-only code review of each phase's diff comes before its delivery, and blocking findings go back to a fix session. A final review of the whole repository is the last check before the last delivery. Both reviews of the last phase come after this document, so it cannot report their results.
 - **Delivered like a team would.** <N phases: N pull requests merged after green CI, or N local merges.>
 - **Private material stays private.** Local notes, the loop's state and protected words can never reach a commit, a file or a pull request.
 

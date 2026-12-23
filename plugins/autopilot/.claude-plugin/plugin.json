@@ -1,6 +1,6 @@
 {
   "name": "autopilot",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Give it a brief, get back reviewed, tested, merged pull requests: a deterministic loop of zero-context Claude Code sessions where every claim is verified by code.",
   "author": { "name": "thiagosoeiro", "url": "https://github.com/thiagosoeiro" },
   "homepage": "https://github.com/thiagosoeiro/skills/tree/main/plugins/autopilot/skills/autopilot",
