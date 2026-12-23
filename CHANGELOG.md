@@ -26,6 +26,12 @@ All notable changes to this repository are recorded here. Versions follow [Seman
 - Update sources: the user's config (`~/.claude/skill-updates.json`), a declarative catalog of known tools shipped with the plugin (`known-tools.json`: Composio CLI, graphify, Browser Use), the `npx skills` lock (folder hash against the git tree on GitHub), a uv tool or pip package named like the skill (against PyPI, respecting pins and range constraints), and a git clone. Plugins are compared with their marketplace, read from Claude Code's own clone after a non-interactive `git fetch`, so private and non-GitHub marketplaces work; unversioned plugins are compared by commit.
 - Checks again when the day changes, when something installed changes, or an hour after a check that could not reach a source; otherwise the last report is shown at once. A 40-second budget, a lock between sessions (taken over when stale), one line when offline, GitHub's rate limit named, corrupt or old-format files reported without stopping the rest.
 
+## autopilot 0.3.1 — unreleased
+
+- The final report lists only the nits still open, each once. Every review now gets the earlier nits and lists again the ones that still hold; the final review does it for the whole run. Before, the report added up the nits of every review: one real run listed 19, of which 6 were still open.
+- `docs/ai-usage.md` no longer says the final review already ran: the document is written before the reviews of the last phase, and now says so.
+- The published roadmap shows its "Minimum complete submission" as a plain list. Nothing marked its checkboxes, so a finished project looked unfinished in `docs/plan/`.
+
 ## autopilot 0.3.0 — unreleased
 
 - The reviews get the phase's diff as a file (`.autopilot/phases/NN/phase.diff`), and so does the session that writes the pull request. Before, they ran `git diff` themselves, and a user hook that rewrites commands (such as rtk's) put it outside the read-only allowlist: every review of a run approved its phase without seeing the change. A review that never read the file now has no verdict and runs again.

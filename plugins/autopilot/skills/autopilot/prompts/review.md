@@ -19,7 +19,7 @@ Read, Grep and Glob are enough for this job; shell commands may be denied.
 ## Findings from the previous review
 {{PREVIOUS_FINDINGS}}
 
-On a re-review, check first that each previous blocking finding is really fixed. Raise a new blocking finding only for a real defect, including one the fix introduced; do not move the bar.
+On a re-review, check first that each previous blocking finding is really fixed. Raise a new blocking finding only for a real defect, including one the fix introduced; do not move the bar. Judge each previous nit again too, against the code as it is now: list in `findings` every one that still holds, once even if it was reported several times, and leave out the ones that are fixed. Your list replaces the previous one.
 
 ## What to look for
 1. **Correctness:** wrong results, unhandled edge cases (empty, zero, negative, limits, duplicates, unicode), broken error paths, null dereferences, wrong status codes or messages for an input, an error response outside the project's error format, or a library's raw message passed on to the caller.

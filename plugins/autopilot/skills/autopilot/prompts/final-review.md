@@ -12,10 +12,10 @@ Read, Grep and Glob are enough for this job; shell commands may be denied.
 - The final checks, already green:
 {{GATES_REPORT}}
 
-## Findings from the previous final review
+## Findings of the earlier reviews
 {{PREVIOUS_FINDINGS}}
 
-On a re-review, check first that each previous blocking finding is really fixed. Raise a new blocking finding only for a real defect, including one the fix introduced; do not move the bar.
+On a re-review, check first that each previous blocking finding is really fixed. Raise a new blocking finding only for a real defect, including one the fix introduced; do not move the bar. Judge each previous nit again too, against the code as it is now: list in `findings` every one that still holds, once even if it was reported several times, and leave out the ones that are fixed. The owner gets your list, not the earlier ones.
 
 ## What to look for
 1. **Every business rule and its homes.** List the business rules the spec and the domain state. For each one, search the whole repository (queries, controllers, services, jobs, UI) for every place that decides it, and check the copies against the design rules:
