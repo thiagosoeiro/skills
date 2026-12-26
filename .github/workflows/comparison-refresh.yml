@@ -1,0 +1,29 @@
+# Opens (or updates) the issue that asks for a refresh of the comparison in the autopilot README. It never edits the
+# README. Triggered every quarter by cron-job.org (automation/cronjobs.json, docs/adr/0002-external-cron-trigger.md).
+name: comparison-refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print the issue, write nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: comparison-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: open or update the issue
+        run: bash automation/comparison-refresh.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}

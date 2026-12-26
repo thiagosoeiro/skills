@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -x plugins/*/skills/*/scripts/*.sh plugins/*/skills/*/tests/*.sh
+        run: shellcheck -x plugins/*/skills/*/scripts/*.sh plugins/*/skills/*/tests/*.sh automation/*.sh automation/tests/*.sh
 
   selftest:
     strategy:
@@ -25,8 +25,10 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install bash coreutils jq
       - name: json manifests parse
-        run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json plugins/*/skills/*/schemas/*.json >/dev/null
+        run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json plugins/*/skills/*/schemas/*.json automation/*.json docs/*.json >/dev/null
       - name: autopilot selftest
         run: bash plugins/autopilot/skills/autopilot/tests/selftest.sh
       - name: skill-updates selftest
         run: bash plugins/skill-updates/skills/skill-updates/tests/selftest.sh
+      - name: automation selftest
+        run: bash automation/tests/selftest.sh

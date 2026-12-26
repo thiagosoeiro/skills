@@ -32,6 +32,7 @@ cp -R skills/plugins/autopilot/skills/autopilot ~/.claude/skills/autopilot
 .claude-plugin/marketplace.json      the marketplace: one plugin per skill
 plugins/<name>/.claude-plugin/       the plugin manifest
 plugins/<name>/skills/<name>/        the skill: SKILL.md, scripts, prompts, tests and its README
+automation/                          scheduled jobs of this repository, not shipped with any plugin
 GLOSSARY.md                          the words these skills use, defined once
 ```
 

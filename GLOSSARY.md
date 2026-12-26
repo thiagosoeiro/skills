@@ -129,3 +129,9 @@ _Avoid_: stale marketplace (staleness is a plugin's state; here the update mecha
 **Report**:
 What the check finds: updates available, each **Pin** with a newer release, skills with no **Update source**, and check failures. Shown to the user at session start and also given to the agent as context, so it reaches the user even where the interface hides the first. Empty when there is nothing to say.
 _Avoid_: notification, alert
+
+## Repository
+
+**Comparison refresh**:
+Reading again, every quarter, the tools that autopilot's README is compared with, and correcting the tables, their date and the recorded commits together. An issue asks for it; nothing changes the tables on its own.
+_Avoid_: comparison review (a review judges a phase's code), update

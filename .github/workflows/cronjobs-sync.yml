@@ -1,0 +1,36 @@
+# Applies automation/cronjobs.json to cron-job.org (docs/adr/0002-external-cron-trigger.md).
+# Secrets: CRONJOB_ORG_API_KEY (the account's settings on cron-job.org) and DISPATCH_PAT (a fine-grained GitHub token
+# for this repository only, Actions read/write, no expiry). They live only in the repository secrets.
+name: cronjobs-sync
+
+on:
+  push:
+    branches: [main]
+    paths: [automation/cronjobs.json, automation/cronjobs-sync.mjs]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show the plan, apply nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: cronjobs-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: sync jobs
+        run: node automation/cronjobs-sync.mjs
+        env:
+          CRONJOB_ORG_API_KEY: ${{ secrets.CRONJOB_ORG_API_KEY }}
+          DISPATCH_PAT: ${{ secrets.DISPATCH_PAT }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
