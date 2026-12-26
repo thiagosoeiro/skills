@@ -1,0 +1,18 @@
+{
+  "_doc": "Jobs on cron-job.org (docs/adr/0002-external-cron-trigger.md). Times in the timezone below. wdays: 0 = Sunday ... 6 = Saturday; [-1] = every one, also for hours, mdays and months. mdays and months are optional. A push that changes this file runs .github/workflows/cronjobs-sync.yml, which applies it. The account is shared with other repositories: each one only touches jobs whose title starts with its own titlePrefix.",
+  "repo": "thiagosoeiro/skills",
+  "ref": "main",
+  "timezone": "America/Sao_Paulo",
+  "titlePrefix": "skills/",
+  "jobs": [
+    {
+      "workflow": "comparison-refresh.yml",
+      "hours": [9],
+      "minutes": [0],
+      "mdays": [5],
+      "months": [3, 6, 9, 12],
+      "wdays": [-1],
+      "_note": "quarterly: the 5th of March, June, September and December"
+    }
+  ]
+}

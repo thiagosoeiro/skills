@@ -1,0 +1,19 @@
+{
+  "_doc": "What the comparison in the autopilot README was read from: each repository at the commit that was read. A comparison refresh updates read_on and the commits together with the tables. path narrows the check to one folder of a larger repository.",
+  "read_on": "2026-12-26",
+  "repositories": [
+    { "tool": "ralph-loop plugin", "repo": "anthropics/claude-plugins-official", "commit": "c9308d8f85c0dd11919e9c9620743e5246980241", "path": "plugins/ralph-loop" },
+    { "tool": "Continuous Claude", "repo": "AnandChowdhary/continuous-claude", "commit": "898e6d956f3193cdda5f3923d7b3d6eda4960749" },
+    { "tool": "ralphex", "repo": "umputun/ralphex", "commit": "e8b5920abd0234fc280961eba0e84014e1a27452" },
+    { "tool": "ralph-starter", "repo": "rubenmarcus/ralph-starter", "commit": "ee9c7946c386bb9cecc4001a052e29ffa53f8f9a" },
+    { "tool": "Maestro", "repo": "RunMaestro/Maestro", "commit": "558d690d457dcf473f7a84f0c8961e4df452c4a0" },
+    { "tool": "Sandcastle", "repo": "mattpocock/sandcastle", "commit": "5c27fb12bd275d5b9d7a9adfecd557674e2eec0c" },
+    { "tool": "Cyrus", "repo": "cyrusagents/cyrus", "commit": "a7836b71219449a0dcb25c4855646c90bd764394" },
+    { "tool": "Symphony", "repo": "openai/symphony", "commit": "be10a1b79df723d6d7612b5651c8522704dafb2e" },
+    { "tool": "shiploop", "repo": "anshss/shiploop", "commit": "25cfe91696fec74f646951bc623fc20cd06e344a" },
+    { "tool": "Task Master", "repo": "eyaltoledano/claude-task-master", "commit": "c0c98d367c55296bfe69e65680625b6db437af02" }
+  ],
+  "documents": [
+    { "tool": "Claude Code workflows", "url": "https://code.claude.com/docs/en/workflows" }
+  ]
+}
