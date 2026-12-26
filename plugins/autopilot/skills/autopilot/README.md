@@ -66,34 +66,79 @@ A session that says "done" and fails any of these gets a fix session with the ex
 - Usage limit: it waits for the exact reset time, and the wait does not count as an attempt.
 - Crash or reboot mid-task: run it again and it resumes the half-done work.
 - Disk filling up: it prunes Docker caches first.
-- Budget: a hard dollar cap, US$ 25 by default.
+- Budget: a dollar cap, US$ 25 by default, checked before every session.
 - Platforms: Windows (Git Bash), macOS (not checked by CI) and Linux. The run is detached, so closing Claude Code does not stop it.
 
 **8. A clear reason for every stop.** Each stop has an exit code and a `.autopilot/REPORT.md` that says what happened and how to resume. A blocker only you can solve is code 2, such as a paid account or a business decision. Code 3 means attempts ran out, 4 delivery failed, 5 the budget is spent and 6 the disk is full.
 
 ## How it compares
 
-The neighbours below are good tools, each built for a different spot. As of December 2026, as far as I can tell (corrections welcome):
+The neighbours below are good tools, each built for a different spot. The tables come from their source and docs as of 26 December 2026; none of them was run for this, and several change quickly (corrections welcome). How to read the cells:
 
-| | `/autopilot` | Ralph loop (`while :; do claude -p …`) | `ralph-wiggum` plugin | Continuous Claude | Task Master |
-|---|---|---|---|---|---|
-| Fresh context per unit of work | ✅ per task | ✅ per iteration | ❌ one session, re-fed by a hook | ✅ per iteration | n/a (interactive) |
-| Plan written before coding, with acceptance criteria | ✅ | your `PROMPT.md` / plan file | your prompt | your prompt | ✅ (PRD → tasks) |
-| Who decides a task is done | **the script**, by checks | the model | the model (completion promise) | CI on the PR | you |
-| Gates re-run outside the session | ✅ every task and phase | ❌ | ❌ | ✅ CI | ❌ |
-| Read-only code review before merge | ✅ blocking findings loop back | ❌ | ❌ | optional (review bots) | ❌ |
-| Tamper checks on its own rules and state | ✅ hash + restore | ❌ | ❌ | ❌ | ❌ |
-| Local-only paths and blocked terms | ✅ exclude-driven, deny rules, self-contained mode | ❌ | ❌ | ❌ | ❌ |
-| Branch → PR → CI → merge per phase | ✅ (or local merge) | ❌ | ❌ | ✅ per iteration | ❌ |
-| Waits out usage limits | ✅ until the reset time | ❌ | ❌ | partly | n/a |
+- ✅ the tool's own code, or the platform it runs on, does it by default.
+- **optional**: it is there, behind a flag, a setting or a template.
+- **prompted**: the model is asked to do it, and no code checks that it did.
+- ❌ not found in the source or the docs, or ruled out by them. "Not found" is not proof that it is missing.
+
+### Loops you start and leave running
+
+| | `/autopilot` | Ralph loop (`while :; do claude -p …`) | [`ralph-loop`](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/ralph-loop) plugin (was `ralph-wiggum`) | [Continuous Claude](https://github.com/AnandChowdhary/continuous-claude) | [ralphex](https://github.com/umputun/ralphex) | [ralph-starter](https://github.com/rubenmarcus/ralph-starter) |
+|---|---|---|---|---|---|---|
+| Fresh context per unit of work | ✅ per task | ✅ per iteration | ❌ one session, re-fed by a hook | ✅ per iteration | ✅ per task | ✅ per iteration |
+| Plan written before coding, with acceptance criteria | ✅ | your `PROMPT.md` / plan file | your prompt | your prompt | ✅ plan file, yours or drafted with `--plan`; criteria not enforced | plan from the spec or the model; criteria optional |
+| Who decides the work is done | **the script**, by checks | the model | the model (completion promise) or an iteration cap | CI and reviews for each merge; the model or a limit for the project | the model; the binary refuses while plan boxes are open | the model or the plan's checkboxes, vetoed by failed checks |
+| Gates re-run outside the session | ✅ every task and phase | ❌ | ❌ | CI on the PR | prompted: [the agent runs them](https://github.com/umputun/ralphex/blob/e8b5920abd0234fc280961eba0e84014e1a27452/pkg/config/defaults/prompts/task.txt#L35-L37) | partly: lint and build; [tests are left out in the default auto mode](https://github.com/rubenmarcus/ralph-starter/blob/ee9c7946c386bb9cecc4001a052e29ffa53f8f9a/src/loop/executor.ts#L568-L574) |
+| Code review before merge | ✅ read-only session; blocking findings loop back | ❌ | ❌ | optional: a reviewer session that edits the code itself | ✅ several review agents, plus Codex if installed; findings loop back | optional: a model call on the diff; errors loop back |
+| Tamper checks on its own rules and state | ✅ hash + restore | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Local-only paths and blocked terms | ✅ exclude-driven, deny rules, self-contained mode | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Branch → PR → CI → merge | ✅ per phase (or local merge) | ❌ | ❌ | ✅ per iteration | branch only | optional: branch and PR; no CI wait or merge |
+| Waits out usage limits | ✅ until the reset time | ❌ | ❌ | partly: a reset time it can parse, else 5 minutes | optional: a fixed wait (`--wait`) | ❌ stops |
+| Spend cap | ✅ US$ 25 by default, checked before every session | ❌ | iterations only | optional: `--max-cost`, checked between iterations | iterations only | optional: `--max-cost`, on an estimated cost |
+| Picks up after a crash | ✅ resumes the half-done task | start it again | ❌ | start it again; the notes file remains | ✅ re-run it: first unticked task | start it again; the plan's checkboxes remain |
+| Isolation | ❌ no container; auto permission mode with deny rules | yours to add | ❌ your session | optional worktree | optional worktree or Docker | worktrees in parallel modes only |
+| Parallel work | ❌ one task at a time | ❌ | ❌ | by hand, one worktree per terminal | several plans, one worktree each | optional: parallel tasks, or agents competing on one task |
+| Agents | Claude Code | any | Claude Code | Claude Code, Codex | Claude Code, Codex; others through wrappers | Claude Code, Codex, Cursor, OpenCode and more |
+| Takes work from | a brief: PDF, DOCX, Markdown or text | your prompt | your prompt | your prompt | a Markdown plan | a prompt, file or URL, GitHub, Linear, Notion, Figma |
+| Form and licence | Claude Code plugin or bash script, MIT | a shell one-liner | Claude Code plugin, Apache-2.0 | bash CLI, MIT | Go CLI with a web dashboard, MIT | Node CLI, MIT |
+
+### Orchestrators, toolkits and trackers
+
+| | `/autopilot` | [Claude Code workflows](https://code.claude.com/docs/en/workflows) | [Maestro](https://github.com/RunMaestro/Maestro) (Auto Run) | [Sandcastle](https://github.com/mattpocock/sandcastle) | [Cyrus](https://github.com/cyrusagents/cyrus) | [Symphony](https://github.com/openai/symphony) (OpenAI) | [shiploop](https://github.com/anshss/shiploop) (anshss) | [Task Master](https://github.com/eyaltoledano/claude-task-master) |
+|---|---|---|---|---|---|---|---|---|
+| Fresh context per unit of work | ✅ per task | ✅ per agent | ✅ per task or per document | ✅ per iteration | per issue; follow-ups resume the session | per run on an issue, up to 20 turns | ✅ per work item | ✅ per iteration in `loop` |
+| Plan written before coding, with acceptance criteria | ✅ | you script it | a checklist, yours or from its wizard; criteria not enforced | ❌ planner templates only pick issues | criteria come from the issue | prompted: the agent writes them in the ticket | ✅ a written proposal is required for each item | ✅ (PRD → tasks) |
+| Who decides the work is done | **the script**, by checks | your script, from what its agents report | the model ticks the box | the model (completion marker) | the model | the ticket's state, moved by the model and by you | the worker reports; scripts check its PR | you, or the model in `loop` |
+| Gates re-run outside the session | ✅ every task and phase | ❌ the script has no shell; an agent must run them | prompted | optional: your code can run them in the sandbox | prompted | prompted | optional: CI in auto-merge mode, a command after the merge | prompted |
+| Code review before merge | ✅ read-only session; blocking findings loop back | you script it | optional: yours in the app, or an agent set off by a new PR | optional: 2 of 5 templates; the reviewer edits the code | prompted self-review; your PR comments go back to the agent | prompted: your approval in the tracker | yours, on the PR | ❌ |
+| Tamper checks on its own rules and state | ✅ hash + restore | ❌ | ❌ | partly: git config and hooks are read-only in local containers | ❌ | ❌ | ❌ | ❌ |
+| Local-only paths and blocked terms | ✅ exclude-driven, deny rules, self-contained mode | ❌ | ❌ | ❌ | ❌ | ❌ | partly: refuses untracked files the worker did not name | ❌ |
+| Branch → PR → CI → merge | ✅ per phase (or local merge) | you script it, through agents | optional: worktree branch and PR; no CI wait or merge | branch and local merge | branch by code, PR prompted; CI fixes optional; you merge | prompted: the agent opens the PR and merges it after your approval | branch and PR; you merge (auto-merge optional) | optional: branch and commits |
+| Waits out usage limits | ✅ until the reset time | ✅ in an interactive session, twice per run; not with `claude -p` | ✅ in the desktop app: resends until it goes through | ❌ stops | ❌ reports it | ❌ general retries only | ❌ | ❌ |
+| Spend cap | ✅ US$ 25 by default, checked before every session | ❌ up to 1,000 agents per run | ❌ | optional: per iteration, Claude only | ❌ | ❌ | ❌ | iterations only |
+| Picks up after a crash | ✅ resumes the half-done task | relaunch it from the resumed session; finished agents are usually reused | after a confirmed quit; a crash is not documented | by hand, from the session id | the session is kept; continue it from the issue | polls the tracker again and reuses the workspace | the worktree is kept; you dispatch again | the task status is kept |
+| Isolation | ❌ no container; auto permission mode with deny rules | optional worktree per agent | optional worktree; full permissions | ✅ Docker, Podman, OS or cloud sandboxes | ✅ worktree per issue, tool allowlist | ✅ directory per issue, Codex sandbox | ✅ worktree per item | optional: Docker (`loop --sandbox`) |
+| Parallel work | ❌ one task at a time | ✅ up to 16 agents at once by default | ✅ many agents; one task at a time within a run | ✅ from your code | ✅ one session per issue | ✅ 10 issues by default | partly: one worktree per item, but its docs disagree on parallel dispatch | ❌ |
+| Agents | Claude Code | Claude Code | Claude Code, Codex, OpenCode and 4 more | Claude Code, Codex, Cursor, Copilot and 3 more | Claude Code, Codex, Cursor, Gemini, OpenCode | Codex | Claude Code | many editors through MCP; `loop` runs Claude Code |
+| Takes work from | a brief: PDF, DOCX, Markdown or text | your prompt or a saved script | Markdown checklists, goals, schedules, GitHub events | your prompt or code; GitHub Issues, Beads | Linear, GitHub, GitLab, Slack, Plane, Zulip | Linear, GitHub, Jira, Asana, GitLab | a ticket file | a PRD |
+| Form and licence | Claude Code plugin or bash script, MIT | built into Claude Code, proprietary | desktop app and CLI, AGPL-3.0 | TypeScript library and CLI, MIT | self-hosted service, Apache-2.0; paid hosting | spec and Elixir prototype, Apache-2.0 | Claude Code plugin, Apache-2.0 | CLI and MCP server, MIT with Commons Clause |
+
+Two names to keep apart: Maestro has a feature of its own called Symphony, unrelated to OpenAI's, and [`claude-shiploop`](https://github.com/BechsteinDigital/claude-shiploop) is a different project from shiploop.
 
 **Where the others are better:**
-- A Ralph loop is ten lines you fully understand, and works with any agent.
-- `ralph-wiggum` keeps working memory inside one session, which helps exploratory work where nobody can write the acceptance criteria up front.
-- Continuous Claude fits an existing repository with an endless stream of small improvements better than a phased plan does.
-- Task Master is the better fit when **you** drive each task interactively in your editor.
+- A **Ralph loop** is ten lines you fully understand, and works with any agent.
+- **`ralph-loop`** keeps working memory inside one session, which helps exploratory work where nobody can write the acceptance criteria up front.
+- **Continuous Claude** fits an existing repository with an endless stream of small improvements better than a phased plan does.
+- **ralphex** has the deeper review: several specialised agents and a second vendor's model. You can also pause it and edit the plan mid-run.
+- **ralph-starter** starts from where the spec already lives, such as Figma, Notion or Linear.
+- **Claude Code workflows** need no install and suit wide parallel work: audits, migrations, research.
+- **Maestro** is the one to pick for supervising many agents and repositories from one app.
+- **Sandcastle** gives you real sandboxes and the pieces to build your own pipeline in TypeScript.
+- **Cyrus** works where the team already does: it takes the issue, reports back on it and answers comments on the PR.
+- **Symphony** keeps a whole ticket queue moving in parallel, if you use Codex and accept a prototype.
+- **shiploop** handles a product spread over several repositories, with you at the terminal steering the workers.
+- **Task Master** is the better fit when **you** drive each task interactively in your editor.
 
-`/autopilot` aims at a narrower case: a scoped piece of work you would hand to a senior engineer and expect back finished, reviewed and merged.
+`/autopilot` aims at a narrower case: a scoped piece of work you would hand to a senior engineer and expect back finished, reviewed and merged. If you need parallel work, a container or an agent other than Claude Code, pick one of the others.
 
 ## Real runs
 
@@ -178,7 +223,7 @@ The planner turns those last lines into settings: self-contained on, `notes/` lo
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--budget USD` | 25 | total spend cap for the run (`0` = no cap) |
+| `--budget USD` | 25 | total spend cap for the run, checked before every session (`0` = no cap) |
 | `--self-contained` / `--no-self-contained` | off | the delivered repository references only what it contains (the spec and plan are not published to `docs/plan/`) |
 | `--local` | local only if there is no remote | merge each phase locally instead of push → PR → CI → merge |
 | `--plan-only` / `--no-plan-only` | stops only for an assessment | stop after planning so you can read and edit the plan |
@@ -233,7 +278,7 @@ cp -R skills/plugins/autopilot/skills/autopilot ~/.claude/skills/autopilot
 
 ## Limits
 
-- **It costs money.** A small project runs from a few dollars to about US$ 20. The budget cap is a hard stop, not an estimate.
+- **It costs money.** A small project runs from a few dollars to about US$ 20. The budget cap counts the cost Claude Code reports and is checked before every session, so the last session can go past it.
 - **It follows the brief.** Product judgment it cannot make becomes a recorded assumption in the roadmap and the README. Read those first.
 - **Checks prove what they check.** The gates and the review raise the floor a long way, but they are not a substitute for reading the result. `--no-merge` keeps a human on every PR.
 - **Interactive UI work** is verified by tests and builds. A session may also drive a browser, but only if your own Claude Code setup gives it one.
